@@ -6,7 +6,7 @@ export type Device = {
   code: string;
   status: string;
   module_id:string;
-  last_see: string
+  last_seen: string | null
 
 };
 

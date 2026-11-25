@@ -42,6 +42,27 @@ useEffect(() => {
 
 
 
+const handleToggleStatus = async (device: Device) => {
+  const newStatus = device.status === "inline" ? "offline" : "inline";
+
+  try {
+    await deviceApi.update(device.id, {
+      ...device,
+      status: newStatus,
+    });
+
+    setElts(prev =>
+      prev.map(item =>
+        item.id === device.id
+          ? { ...item, status: newStatus }
+          : item
+      )
+    );
+  } catch (error) {
+    console.error("Erreur changement statut :", error);
+    alert("Impossible de modifier le statut");
+  }
+};
 
   const  EltCols:  Column<Device>[] = [
   
@@ -58,38 +79,82 @@ useEffect(() => {
     header: 'Ferme',
     sortable: true,
     render:(_value, row) => {
-      if (!row.building_id) return "-";
-      const  building = buildings.find( b => b.id == _value) 
-      if(building)  {
-        const  ferme = farms.find( b => b.id == building?.farm_id) 
-        return ferme?.name || '-'
+        if (!row.building_id) return "-";
+        const  building = buildings.find( b => b.id == _value) 
+        if(building)  {
+          const  ferme = farms.find( b => b.id == building?.farm_id) 
+          return ferme?.name || '-'
+        }
+        
       }
-      
-    }
-  },
-
-  {
-    key: 'building_id',
-    header: 'Batiment',
-    sortable: true,
-    render:(_value, row) => {
-      if (!row.building_id) return "-";
-      const  building = buildings.find( b => b.id == _value) 
-     
-      return building?.name || '-'
-    }
-  },
+    },
 
     {
-      key: 'last_see',
-      header: 'Dernier signe',
+      key: 'building_id',
+      header: 'Batiment',
       sortable: true,
+      render:(_value, row) => {
+        if (!row.building_id) return "-";
+        const  building = buildings.find( b => b.id == _value) 
+      
+        return building?.name || '-'
+      }
+    },
+
+    {
+      key: 'last_seen',
+      header: 'Connexion',
+      sortable: true,
+      render: (_value, row) => {
+        if (!row.last_seen) {
+          return <span className="text-gray-500">Jamais connecté</span>;
+        }
+
+        const lastSeen = new Date(row.last_seen).getTime();
+        const diff = Date.now() - lastSeen;
+
+        const isOnline = diff <= 2 * 60 * 1000;
+
+        return (
+          <span className={isOnline ? "text-green-600" : "text-red-600"}>
+            {isOnline ? "En ligne" : "Hors ligne"}
+          </span>
+        );
+      },
     },
 
     {
       key: 'status',
       header: 'Statut',
       sortable: true,
+      render: (_value, row) => {
+        const isOnline = row.status === "inline";
+        /*
+        if (!isAdmin) {
+          return (
+            <span className={isOnline ? "text-green-600" : "text-red-600"}>
+              {isOnline ? "En ligne" : "Hors ligne"}
+            </span>
+          );
+        }
+        */
+
+        return (
+          <button
+            type="button"
+            onClick={() => handleToggleStatus(row)}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+              isOnline ? "bg-green-500" : "bg-gray-400"
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
+                isOnline ? "translate-x-6" : "translate-x-1"
+              }`}
+            />
+          </button>
+        );
+      },
     },
 
 

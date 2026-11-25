@@ -46,11 +46,18 @@ interface Mesure {
 
 interface Measures {
   time: string;
-  temperature?: number;
-  humidity?: number;
-  ammoniac?: number;
-  poids?: number;
 
+  temperature?: number;
+  temperatureDate?: string;
+
+  humidity?: number;
+  humidityDate?: string;
+
+  ammoniac?: number;
+  ammoniacDate?: string;
+
+  poids?: number;
+  poidsDate?: string;
 }
 
 
@@ -170,7 +177,10 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [alerts, setAlerts] = useState<AlertResult[]>([]);
 
-
+  const [temperatureDate, setTemperatureDate] = useState<string>();
+  const [humidityDate, setHumidityDate] = useState<string>();
+  const [ammoniacDate, setAmmoniacDate] = useState<string>();
+  const [poidsDate, setPoidsDate] = useState<string>();
   /*
   |--------------------------------------------------------------------------
   | Chargement des fermes
@@ -181,8 +191,9 @@ export default function Dashboard() {
   const TYPE_MESURE = {
   TEMPERATURE: 1,
   HUMIDITE: 2,
-  POIDS: 3,
-  AMMONIAC: 4,
+  
+  AMMONIAC: 3,
+  POIDS: 4,
 };
 
   // Alertes correspondant aux différentes mesures
@@ -641,58 +652,43 @@ const changeBuilding = async (value: string) => {
   const transformMesures = (
     mesures: Mesure[]
   ): Measures[] => {
-    const grouped = new Map<
-      string,
-      Measures
-    >();
+    const grouped = new Map<string, Measures>();
 
     mesures.forEach((mesure) => {
-      /*
-       * On utilise la date comme clé.
-       *
-       * On retire les millisecondes pour éviter
-       * d'avoir plusieurs points pour la même seconde.
-       */
 
       const date = new Date(mesure.date);
       date.setMilliseconds(0);
-      date.setSeconds(0); 
+      date.setSeconds(0);
+
       const time = date.toISOString();
 
-      /*
-       * Si aucun groupe n'existe encore
-       * pour cette date, on le crée.
-       */
-
       if (!grouped.has(time)) {
-        grouped.set(time, {
-          time,
-        });
+        grouped.set(time, { time });
       }
 
       const current = grouped.get(time)!;
-
       const value = Number(mesure.val);
 
-      /*
-       * Transformer type_mesure_id
-       */
-
       switch (mesure.type_mesure_id) {
+
         case TYPE_MESURE.TEMPERATURE:
           current.temperature = value;
+          current.temperatureDate = mesure.date;
           break;
 
         case TYPE_MESURE.HUMIDITE:
           current.humidity = value;
+          current.humidityDate = mesure.date;
           break;
 
         case TYPE_MESURE.AMMONIAC:
           current.ammoniac = value;
+          current.ammoniacDate = mesure.date;
           break;
 
         case TYPE_MESURE.POIDS:
           current.poids = value;
+          current.poidsDate = mesure.date;
           break;
 
         default:
@@ -703,15 +699,7 @@ const changeBuilding = async (value: string) => {
       }
     });
 
-    /*
-     * Conversion Map → Array
-     *
-     * puis classement chronologique.
-     */
-
-    return Array.from(
-      grouped.values()
-    ).sort(
+    return Array.from(grouped.values()).sort(
       (a, b) =>
         new Date(a.time).getTime() -
         new Date(b.time).getTime()
@@ -789,58 +777,72 @@ const changeBuilding = async (value: string) => {
   |--------------------------------------------------------------------------
   */
 
-  const loadHistory = async () => {
-    if (!selectedDevice) {
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const res = await axiosClient.get<Mesure[]>(
-        `/mesures/device/${selectedDevice}`
-      );
-    
-      const formatted = transformMesures(
-        res.data ?? []
-      );
-
-      setHistory(formatted);
 
 
-      
+const loadHistory = async () => {
+  if (!selectedDevice) return;
 
-      // Dernières valeurs
-      const last = formatted[formatted.length - 1];
-      console.log('pml', last)
+  setLoading(true);
 
-      if (last) {
-        setTemperature(last.temperature);
-        setHumidity(last.humidity);
-        setAmmoniac(last.ammoniac);
-        setPoids(last.poids);
+  try {
+    const res = await axiosClient.get<Mesure[]>(
+      `/mesures/device/${selectedDevice}`
+    );
 
-        await loadAlerts(last); 
+    const mesures = res.data ?? [];
 
-      }
+    const formatted = transformMesures(mesures);
 
-      console.log('rtr', alerts)
+    setHistory(formatted);
 
-    } 
-    catch (error) {
-      console.error(
-        "Erreur chargement mesures :",
-        error
-      );
-    } 
-    finally {
-      setLoading(false);
-    }
+    // Rechercher la dernière mesure de chaque capteur indépendamment
+    const getLastMeasurement = (
+      field: keyof Measures
+    ): Measures | undefined => {
+      return [...formatted]
+        .reverse()
+        .find((item) => item[field] !== undefined);
+    };
 
-    
+    const lastTemperature = getLastMeasurement("temperature");
+    const lastHumidity = getLastMeasurement("humidity");
+    const lastAmmoniac = getLastMeasurement("ammoniac");
+    const lastPoids = getLastMeasurement("poids");
+
+    // Valeurs actuelles
+    setTemperature(lastTemperature?.temperature);
+    setHumidity(lastHumidity?.humidity);
+    setAmmoniac(lastAmmoniac?.ammoniac);
+    setPoids(lastPoids?.poids);
+
+    // Dates individuelles
+    setTemperatureDate(lastTemperature?.temperatureDate);
+    setHumidityDate(lastHumidity?.humidityDate);
+    setAmmoniacDate(lastAmmoniac?.ammoniacDate);
+    setPoidsDate(lastPoids?.poidsDate);
+
+    // Préparer les dernières valeurs pour les alertes
+    const lastMeasures: Measures = {
+      time: new Date().toISOString(),
+      temperature: lastTemperature?.temperature,
+      humidity: lastHumidity?.humidity,
+      ammoniac: lastAmmoniac?.ammoniac,
+      poids: lastPoids?.poids,
+    };
+
+    await loadAlerts(lastMeasures);
+
+  } catch (error) {
+    console.error(
+      "Erreur chargement mesures :",
+      error
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
 
-  };
 
   /*
   |--------------------------------------------------------------------------
@@ -1135,6 +1137,9 @@ const changeBuilding = async (value: string) => {
   |--------------------------------------------------------------------------
   */
 
+
+
+
   return (
     <DashLayout>
 
@@ -1251,7 +1256,11 @@ const changeBuilding = async (value: string) => {
                 "--"}{" "}
               °C
             </h2>
-
+            <span className="text-sm text-gray-500">
+              {temperatureDate
+                ? `${new Date(temperatureDate).toLocaleString("fr-FR")}`
+                : "Aucun enregistrement"}
+            </span>
           </div>
 
           {/* Humidité */}
@@ -1267,7 +1276,11 @@ const changeBuilding = async (value: string) => {
                 "--"}{" "}
               %
             </h2>
-
+            <span className="text-sm text-gray-500">
+              {humidityDate
+                ? `${new Date(humidityDate).toLocaleString("fr-FR")}`
+                : "Aucun enregistrement"}
+            </span>
           </div>
 
           {/* Ammoniac */}
@@ -1283,7 +1296,11 @@ const changeBuilding = async (value: string) => {
                 "--"}{" "}
               ppm
             </h2>
-
+            <span className="text-sm text-gray-500">
+              {ammoniacDate
+                ? `Dernière mesure : ${new Date(ammoniacDate).toLocaleString("fr-FR")}`
+                : "Aucun enregistrement"}
+            </span>
           </div>
 
           {/* Poids */}
@@ -1299,7 +1316,11 @@ const changeBuilding = async (value: string) => {
                 "--"}{" "}
               kg
             </h2>
-
+            <span className="text-sm text-gray-500">
+              {poidsDate
+                ? `Dernière mesure : ${new Date(poidsDate).toLocaleString("fr-FR")}`
+                : "Aucun enregistrement"}
+            </span>
           </div>
 
         </div>
@@ -1408,15 +1429,16 @@ const changeBuilding = async (value: string) => {
 
 
 
-
-<CalendrierVaccinal
-  programmeVaccins={vaccins}
-  vaccinationsRealisees={vaccinations}
-  dateInitial={building?.date_initial ?? ""}
-  nomBatiment={building?.name ?? ""}
-  nomCategorie={categorie?.name ?? ""}
-  nomSouche={souche?.name}
-/>
+        <div className = "mb-4">
+          <CalendrierVaccinal
+            programmeVaccins={vaccins}
+            vaccinationsRealisees={vaccinations}
+            dateInitial={building?.date_initial ?? ""}
+            nomBatiment={building?.name ?? ""}
+            nomCategorie={categorie?.name ?? ""}
+            nomSouche={souche?.name}
+          />
+        </div>
 
    
 

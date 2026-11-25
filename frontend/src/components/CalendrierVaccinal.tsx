@@ -305,12 +305,13 @@ export default function CalendrierVaccinal({
                     {ligne.vaccin.name ||
                       `Vaccin #${ligne.vaccin.id}`}
                   </div>
-
-                  {ligne.vaccin.optional && (
+                  
+                 
+                  {  /*ligne.vaccin.optional && (
                     <span className="mt-1 inline-block rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
                       Facultatif
                     </span>
-                  )}
+                  )*/}
 
                   {ligne.vaccin.remarque && (
                     <p className="mt-1 max-w-xs text-xs text-gray-500">

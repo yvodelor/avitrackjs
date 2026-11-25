@@ -14,7 +14,18 @@ type Support = {
 export const supportService = {
   ...createBaseService<Support>(
   pool,
-  "Support",
-  ["id"]
+  "support",
+  ["id"],
+  {
+    joins:[
+      ` JOIN building  ON support.building_id = building.id  `,
+      ` JOIN farms  ON building.farm_id = farms.id  `,
+      ` JOIN users  ON farms.user_id = users.id  `,    
+    ],
+
+    field: "user_id"
+  },
+
+ 
  
 )}

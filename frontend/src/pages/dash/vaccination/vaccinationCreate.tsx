@@ -35,9 +35,10 @@ export default function VaccinationCreate() {
   const [farms, setFarms] = useState<Farm[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
+  const [selectedFarmId, setSelectedFarmId] = useState("");
 
   const isEdit =!!id;
+
 
   const[form, setForm] = useState<Omit<Vaccination, 'id'>>({
     building_id: '',
@@ -51,14 +52,28 @@ export default function VaccinationCreate() {
 
 
   //Farm
-  const handleSelectFarm = (value: string) => {
-    console.log("Selected value:", value);
+  const handleSelectFarm = async (value: string) => {
+    setSelectedFarmId(value);
 
-    buildingApi.getByField('farm_id', value).then(data => {
-      console.log('building', data)
-      if(data !== null) setBuildings( data)
-    }) 
-    
+    // Réinitialiser le bâtiment sélectionné
+    setForm(prev => ({
+      ...prev,
+      building_id: ""
+    }));
+
+    if (!value) {
+      setBuildings([]);
+      return;
+    }
+
+    try {
+      const data = await buildingApi.getByField('farm_id', value);
+
+      setBuildings(data ?? []);
+    } catch (error) {
+      console.error("Erreur chargement bâtiments :", error);
+      setBuildings([]);
+    }
   };
 
   useEffect(() => {
@@ -80,12 +95,6 @@ export default function VaccinationCreate() {
     }));   
   };
 
-  useEffect(() => {
-    buildingApi.getAll().then(data => {
-      console.log(data)
-      if(data !== null) setBuildings( data)
-    })
-  }, []);
   const optionBuilding = buildings.map(a => ({ value: a.id, label: a.name}));
 
 
@@ -115,14 +124,44 @@ export default function VaccinationCreate() {
   useEffect(() => {
     if (!isEdit || !id) return;
 
-    vaccinationApi.getById(id).then((data) => {
-      if (data !== null) {
-        setForm({
-          ...data,
-          date: formatDateInput(data.date),
-        });
+    const loadVaccination = async () => {
+      try {
+        const data = await vaccinationApi.getById(id);
+
+        if (data) {
+          setForm({
+            ...data,
+            date: formatDateInput(data.date),
+          });
+
+          // Retrouver le bâtiment associé
+          const allBuildings = await buildingApi.getAll();
+
+          const building = allBuildings?.find(
+            b => String(b.id) === String(data.building_id)
+          );
+
+          if (building) {
+            const farmId = String(building.farm_id);
+
+            // Sélectionner automatiquement la ferme
+            setSelectedFarmId(farmId);
+
+            // Charger uniquement les bâtiments de cette ferme
+            const farmBuildings = await buildingApi.getByField(
+              "farm_id",
+              farmId
+            );
+
+            setBuildings(farmBuildings ?? []);
+          }
+        }
+      } catch (error) {
+        console.error("Erreur chargement vaccination :", error);
       }
-    });
+    };
+
+    loadVaccination();
   }, [id, isEdit]);
 
  
@@ -138,9 +177,6 @@ export default function VaccinationCreate() {
     if (!form.building_id || String(form.building_id).trim() === "") {
       errors.building_id = "Le champ Batiment est obligatoire";
     }
-
-
-
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -224,11 +260,11 @@ export default function VaccinationCreate() {
             <div className="col-span-12 md:col-span-6">
               <Label htmlFor="Building_id"> Ferme * </Label>
               <Select
-
-                options = {optionFarm}
-                placeholder = "Select une ferme"
+                name="farm_id"
+                options={optionFarm}
+                placeholder="Sélectionner une ferme"
                 onChange={handleSelectFarm}
-                defaultValue= { isEdit ? String('')  : ""}
+                defaultValue={selectedFarmId}
               />
               {/* 
               {fieldErrors.building_id && (
@@ -293,10 +329,10 @@ export default function VaccinationCreate() {
    
 
             <div className="col-span-12 md:col-span-12">
-              <Label htmlFor="msg"> Autres Vaccins à administrer</Label>
+              <Label htmlFor="msg">Détails</Label>
               <TextArea
                 name="vaccins"
-                placeholder = "Citez les Vaccins"
+                placeholder = "Plus de détail"
                 value={form.vaccins}
                 onChange={(value) => setForm({ ...form, vaccins: value })}
                 rows={3}

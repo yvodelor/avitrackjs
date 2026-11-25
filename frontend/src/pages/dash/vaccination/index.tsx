@@ -76,7 +76,7 @@ useEffect(() => {
 
     {
       key: 'vaccins',
-      header: 'Autres vaccins',    
+      header: 'Détails',    
     },
   
   ];

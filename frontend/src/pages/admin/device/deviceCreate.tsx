@@ -30,12 +30,14 @@ export default function deviceCreate() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const [selectedFarmId, setSelectedFarmId] = useState("");
+
 
   const isEdit = !!id;
 
   const[form, setForm] = useState<Omit<Device, 'id'>>({
     building_id: '',
-    last_see :'',
+    last_seen : '',
     code: '',
     status: '',
     module_id: "1"
@@ -51,7 +53,13 @@ export default function deviceCreate() {
 
   // Farm
   const handleSelectFarm = (value: string) => {
-    console.log("Selected value:", value); 
+    setSelectedFarmId(value);
+
+    // Réinitialiser le bâtiment
+    setForm((prev) => ({
+      ...prev,
+      building_id: ""
+    }));
   };
 
   useEffect(() => {
@@ -80,7 +88,14 @@ export default function deviceCreate() {
       if(data !== null) setBuildings( data)
     })  
   }, []);
-  const optionBuildings = buildings.map(a => ({ value: a.id, label: a.name }));
+  const filteredBuildings = buildings.filter(
+    (building) => String(building.farm_id) === String(selectedFarmId)
+  );
+
+  const optionBuildings = filteredBuildings.map(a => ({
+    value: String(a.id),
+    label: a.name
+  }));
 
 
   
@@ -94,7 +109,7 @@ export default function deviceCreate() {
   };
   const optionStatus = [
     { value: "inline", label: "En ligne"},
-    { value: "Off", label: "Desactivé"}
+    { value: "Offline", label: "Hors ligne"}
   ]
 
 

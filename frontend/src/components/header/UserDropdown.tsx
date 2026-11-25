@@ -30,7 +30,15 @@ export default function UserDropdown() {
         <span className="mr-3 overflow-hidden rounded-full h-11 w-11">
           <img src={ avatar } alt="User" />
         </span>
+        <div className="hidden lg:flex flex-col">
+          <span className="text-sm font-semibold text-gray-800 dark:text-white">
+            {name || "Utilisateur"}
+          </span>
 
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            {email || "Email non disponible"}
+          </span>
+        </div>
         <span className="block mr-1 font-medium text-theme-sm"></span>
         <svg
           className={`stroke-gray-500 dark:stroke-gray-400 transition-transform duration-200 ${
@@ -51,6 +59,7 @@ export default function UserDropdown() {
           />
         </svg>
       </button>
+   
 
       <Dropdown
         isOpen={isOpen}

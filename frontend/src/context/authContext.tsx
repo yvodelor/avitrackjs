@@ -11,7 +11,6 @@ import type { ReactNode } from "react";
 import { jwtDecode } from "jwt-decode";
 
 export type UserRole = "admin" | "fermier" | "veterinaire";
-
 type JWTPayload = {
   sub: string;
   email: string;
@@ -27,7 +26,7 @@ type AuthContextType = {
   email: string | null;
   name: string | null;
   role: UserRole | null;
-  niveauId: number | null;
+  niveau_id: number | null;
   actif: boolean | null;
   token: string | null;
   loading: boolean;
@@ -74,12 +73,12 @@ export const AuthProvider = ({
         localStorage.removeItem("token");
         setTokenState(null);
         setDecoded(null);
-        setLoading(false);
         return;
       }
 
       setDecoded(payload);
-    } catch {
+    } catch (error) {
+      console.error("Erreur de décodage JWT :", error);
       localStorage.removeItem("token");
       setTokenState(null);
       setDecoded(null);
@@ -108,7 +107,7 @@ export const AuthProvider = ({
       email: decoded?.email ?? null,
       name: decoded?.name ?? null,
       role: decoded?.role ?? null,
-      niveauId: decoded?.niveau_id ?? null,
+      niveau_id: decoded?.niveau_id ?? null,
       actif: decoded?.actif ?? null,
       logout,
       setToken,

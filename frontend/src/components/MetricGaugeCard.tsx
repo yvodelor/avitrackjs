@@ -180,9 +180,12 @@ export const MetricGaugeCard: React.FC<MetricGaugeCardProps> = ({
           <HeaderIcon className="w-5 h-5" style={{ color: status.color }} />
           <h3 className="text-base font-semibold text-gray-800">{title}</h3>
         </div>
+
+        {/*
         <span className="text-[11px] font-medium bg-gray-100 text-gray-500 px-2 py-1 rounded-full">
           En direct
         </span>
+        */}
       </div>
 
       {/* Graphique */}
