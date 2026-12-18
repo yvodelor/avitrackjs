@@ -1,13 +1,43 @@
-import { capteurService } from '../services/capteurService'
 
-import { createBaseController } from './baseController'
+import { createBaseController } from "./baseController";
 
-const validateCreate = (data: any) => {
-  if(!data.name || data.name.trim().length < 3 ) return 'Name min 3 caractères'
-  return null
-}
+export const capteurController = createBaseController({
 
-export const capteurController = createBaseController(capteurService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    table: "users",
+
+    fields: [ "id", "name", "code", "description" ],
+
+    access: {
+
+        byRole: {
+            admin: {},
+            fermier: {},
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+              create: true,
+              read: true,
+              update: true,
+              delete: true
+            },
+
+            fermier: {
+              create: false,
+              read: false,
+              update: false,
+              delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: false,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
+

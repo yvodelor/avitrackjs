@@ -6,7 +6,7 @@ import {type  Souche, soucheApi } from "@/api/souche.api";
 
 import {type  TypeMesure, typeMesureApi } from "@/api/typeMesure.api";
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
@@ -208,7 +208,7 @@ export default function AlertCreate() {
   };
 
   return (
-    <AdminLayout>
+    <DashLayout>
       <PageMeta
         title={isEdit ? "Modifier un batiment " : " Ajouter un batiment"} 
        
@@ -424,7 +424,7 @@ export default function AlertCreate() {
         </form>        
       </ComponentCard>
       
-    </AdminLayout>
+    </DashLayout>
   );
 }
      

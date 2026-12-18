@@ -1,4 +1,4 @@
-import { Request, Response } from "express";
+/*import { Request, Response } from "express";
 import {pool} from "../config/db";
 
 export const mesureController = {
@@ -54,4 +54,59 @@ export const mesureController = {
   },
 
   
-};
+};*/
+
+
+
+import { createBaseController } from "./baseController";
+
+export const mesureController = createBaseController({
+
+    table: "mesure",
+
+    fields: [
+      "id",
+      "type_mesure_id",          
+      "val",           
+      "date",
+      "device_code"
+            
+    ],
+
+    access: {
+
+        byRole: {
+
+            admin: {},
+
+            fermier: {},
+
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
+

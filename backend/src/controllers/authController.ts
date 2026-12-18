@@ -59,7 +59,7 @@ export const login = async (req: Request, res: Response) => {
     // 3. JWT
     const token = jwt.sign(
       {
-        sub: user.id, email: user.email, role: user.role
+        sub: user.id, email: user.email, role: user.role, niveau_id: user.niveau_id, actif: user.actif
       },
       process.env.JWT_SECRET as string,
       { expiresIn: "90d" }
@@ -72,7 +72,8 @@ export const login = async (req: Request, res: Response) => {
       user: {
         sub: user.id,
         role: user.role,
-        niveau: user.niveau
+        niveau_id: user.niveau_id,
+        actif: user.actif
         
       }
     })

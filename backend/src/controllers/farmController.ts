@@ -1,13 +1,61 @@
-import { farmService } from '../services/farmService'
+import { createBaseController } from "./baseController";
 
-import { createBaseController } from './baseController'
+export const farmController = createBaseController({
 
-const validateCreate = (data: any) => {
-  if(!data.name || data.name.trim().length < 3 ) return 'nom min 3 caractères'
-  return null
-}
+    table: "farms",
 
-export const farmController = createBaseController(farmService , {
-  create: validateCreate,
-  update: validateCreate
-})
+    fields: [
+        "id",
+        "name",
+        "pays_id",
+        "ville_id",
+      
+        "adresse"
+    ],
+
+    access: {
+        byRole: {
+
+            admin: {},
+
+            fermier: {
+                where: "farms.user_id = $USER",
+                values: context => [context.userId]
+            },
+
+            veterinaire: {
+                joins: [
+                    `JOIN veterinaire_ferme vf ON vf.farm_id = farms.id`
+                ],
+                where: `
+                    vf.user_id = $USER
+                    
+                `,
+                values: context => [context.userId]
+            }
+        },
+
+        permissions: {
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: true,
+                read: true,
+                update: true,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});

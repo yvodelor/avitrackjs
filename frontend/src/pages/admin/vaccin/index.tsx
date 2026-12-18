@@ -10,7 +10,7 @@ import { type Souche, soucheApi } from "@/api/souche.api";
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 import { DynamicTable} from "@/components/tables/DynamicTable";
 import type{ Column } from "@/components/tables/DynamicTable";
 import  Button  from "@/components/button/Button";
@@ -140,7 +140,7 @@ const VaccinPage = () => {
      UI
   ========================= */
   return (
-    <AdminLayout>
+    <DashLayout>
       
       <PageMeta
         title="Liste des Agents IA"
@@ -178,7 +178,7 @@ const VaccinPage = () => {
           </DynamicTable>
         </div>
       </ComponentCard>
-    </AdminLayout>
+    </DashLayout>
   );
 };
 

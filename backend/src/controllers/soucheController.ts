@@ -1,13 +1,51 @@
-import { soucheService } from '../services/soucheService'
 
-import { createBaseController } from './baseController'
+import { createBaseController } from "./baseController";
 
-const validateCreate = (data: any) => {
-  if(!data.name || data.name.trim().length < 3 ) return 'Name min 3 caractères'
-  return null
-}
+export const soucheController = createBaseController({
 
-export const soucheController = createBaseController(soucheService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    table: "souche",
+
+    fields: [
+        "id",
+        "name",
+        "categorie_id",
+      
+    ],
+
+    access: {
+
+        byRole: {
+
+            admin: {},
+
+            fermier: {},
+
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
+

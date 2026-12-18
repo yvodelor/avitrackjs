@@ -2,8 +2,6 @@ import { useState, useEffect } from "react";
 
 import { useNavigate, useParams } from "react-router-dom";
 
-import {type  Farm, farmApi } from "@/api/farm.api";
-import {type  Building, buildingApi } from "@/api/building.api";
 import {type  Support, supportApi } from "@/api/support.api";
 
 import DashLayout from "@/layouts/DashLayout";
@@ -23,9 +21,8 @@ export default function BuildingCreate() {
   const { id } = useParams()
 
   const [loading, setLoading] = useState(false);
-  const [farms, setFarms] = useState<Farm[]>([]);
-  const [farmId, setFarmId] = useState<string>();
-  const [buildings, setBuildings] = useState<Building[]>([]);
+
+
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -34,45 +31,15 @@ export default function BuildingCreate() {
 
   const[form, setForm] = useState<Omit<Support, 'id'>>({
     type: '',
-    building_id: '',
     subject: '',
     description: '',
-    created_at: null
-
+    priority: 'low'
   });
 
   const navigate = useNavigate();
 
-  const handleSelectFarm = (value: string) => {
-    console.log("Selected value:", value);
-    setFarmId(value) 
-  };
 
-  // Farm
-  useEffect(() => {
-    farmApi.getAll().then(data => {
-      console.log(data)
-      if(data !== null) setFarms( data)
-    })  
-  }, []);
-  const optionFarm = farms.map(a => ({ value: a.id, label: a.name }));
 
-  //building
-  const handleSelectBuilding = (value: string) => {
-    console.log("Selected value:", value);
-    setForm((prev) => ({
-      ...prev,
-      building_id: value
-    })); 
-  };
-
-  useEffect(() => {
-    buildingApi.getAll().then(data => {
-      console.log(data)
-      if(data !== null) setBuildings( data)
-    })  
-  }, []);
-  const optionBuilding = buildings.map(a => ({ value: a.id, label: a.name }));
   
 
   // Support
@@ -88,7 +55,7 @@ export default function BuildingCreate() {
   // Type 
   const optionType = [
     { value: 'complaint', label: 'Plainte'},
-    { value: 'veterinay_help', label: 'Aide vétérinaire'},
+    { value: 'veterinary_help', label: 'Aide vétérinaire'},
     { value: 'technical_help', label: 'Support technique'}
   ]
 
@@ -100,7 +67,20 @@ export default function BuildingCreate() {
     })); 
   };
 
+  const optionPriority = [
+    { value: 'low', label: 'Basse'},
+    { value: 'medium', label: 'Moyenne'},
+    { value: 'high', label: 'Haute'},
+    { value: 'urgent', label: 'Urgente'}
+  ]
 
+  const handleSelectPriority = (value: string) => {
+    console.log("Selected value:", value);
+    setForm((prev) => ({
+      ...prev,
+      priority: value
+    })); 
+  };
  
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -114,9 +94,7 @@ export default function BuildingCreate() {
       errors.sbject = "Le sujet";
     }
 
-    if (!form.building_id.trim()) {
-      errors.sbject = "Le bâtiment";
-    }
+
     
     if (!String(form.description).trim()) {
       errors.description = "La description obligatoire";
@@ -202,43 +180,8 @@ export default function BuildingCreate() {
 
         <form onSubmit={handleSubmit} className="space-y-4">  
           <div className="grid grid-cols-12 gap-4">
-            <div className="col-span-12 md:col-span-4">
-              <Label htmlFor="farm_id"> Ferme *  </Label>
-              <Select
-                name="farm_id"
-                
-                options = {optionFarm}
-                placeholder = "Select une ferme"
-                onChange={handleSelectFarm}
-                defaultValue= { isEdit ? farmId : ""}
-              />
-              {fieldErrors.farm_id && (
-                <small className="mt-1 text-sm text-red-500">
-                  {fieldErrors.farm_id}
-                </small>
-              )}
-            </div>
 
-
-            <div className="col-span-12 md:col-span-4">
-              <Label htmlFor="building_id"> Batiment *  </Label>
-              <Select
-                name="building_id"
-                
-                options = {optionBuilding}
-                placeholder = "Select un batiment"
-                onChange={handleSelectBuilding}
-                defaultValue= { isEdit ? String(form.building_id)  : ""}
-              />
-              {fieldErrors.building_id && (
-                <small className="mt-1 text-sm text-red-500">
-                  {fieldErrors.building_id}
-                </small>
-              )}
-            </div>
-
-
-            <div className="col-span-12 md:col-span-4">
+            <div className="col-span-12 md:col-span-6">
               <Label htmlFor="type"> Type *  </Label>
               <Select
                 name="type"
@@ -253,6 +196,22 @@ export default function BuildingCreate() {
                 </small>
               )}
             </div>  
+
+            <div className="col-span-12 md:col-span-6">
+              <Label htmlFor="type"> Priorité *  </Label>
+              <Select
+                name="type"
+                options = {optionPriority}
+                placeholder = "Select une Priority"
+                onChange={handleSelectPriority}
+                defaultValue= { isEdit ? String(form.priority)  : ""}
+              />
+              {fieldErrors.priority && (
+                <small className="mt-1 text-sm text-red-500">
+                  {fieldErrors.priority}
+                </small>
+              )}
+            </div>
 
             <div className="col-span-12 md:col-span-12">
               <Label htmlFor="subject">Subject *</Label>

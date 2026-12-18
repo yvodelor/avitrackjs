@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import DashLayout from "@/layouts/DashLayout";
 import { socket } from "@/services/socket";
-import axiosClient from "@/api/axiosClient";
+//import axiosClient from "@/api/axiosClient";
 import ReactECharts from "echarts-for-react";
-
+import Select from "@/components/form/Select";
+import Label from "@/components/form/Label";
 
 //import React from 'react';
 import { MetricGaugeCard } from '@/components/MetricGaugeCard';
-
+import { type Alert, alertApi } from "@/api/alert.api";
+import {  mesureApi } from "@/api/mesure.api";
 import { type Building, buildingApi } from "@/api/building.api";
 import { type Farm, farmApi } from "@/api/farm.api";
 import { type Device, deviceApi } from "@/api/device.api";
@@ -16,8 +18,7 @@ import {type Souche,  soucheApi } from "@/api/souche.api";
 import { type Vaccin, vaccinApi } from "@/api/vaccin.api";
 import { type Vaccination, vaccinationApi } from "@/api/vaccination.api";
 import { type Categorie, categorieApi } from "@/api/categorie.api";
-import Select from "@/components/form/Select";
-import Label from "@/components/form/Label";
+
 
 import { dashboardCookie } from "@/utils/dashboardCookie";
 import CalendrierVaccinal from "@/components/CalendrierVaccinal";
@@ -29,14 +30,6 @@ import CalendrierVaccinal from "@/components/CalendrierVaccinal";
 */
 
 
-interface Mesure {
-  id: number;
-  type_mesure_id: number;
-  val: number | string;
-  date: string;
-  device_code: string;
-  message?: string
-}
 
 /*
 |--------------------------------------------------------------------------
@@ -67,54 +60,68 @@ export interface TypeAlert {
   couleur: string;
 }
 
-export interface Alert {
-  id: number;
-  type_mesure_id: string
-  val_min: string;
-  val_max: string;
-  val_limit: string;
-  age_min: string;
-  age_max: string;
-  source_id: string;
-  categorie_id: string;
-  message: string;
-  message_warning: string;
-  message_danger: string
-}
 
 
-/*
-|--------------------------------------------------------------------------
-| Donnée envoyée par Socket.IO
-|--------------------------------------------------------------------------
-|
-| Le backend doit maintenant envoyer une mesure sous cette forme :
-|
-| {
-|   id: 10,
-|   type_mesure_id: 1,
-|   val: 28.5,
-|   date: "...",
-|   device_code: "DEV001"
-| }
-|
-*/
 
-interface SensorData {
-  id?: number;
-  type_mesure_id: number;
-  val: number | string;
-  date: string;
-  device_code: string;
-}
 
+type NiveauAlerte = 'normal' | 'warning' | 'danger';
 interface AlertResult {
-  type_mesure_id: number;
-  valeur: number;
-  niveau: "normal" | "warning" | "danger";
-  message?: string;
-  alert?: Alert;
+    alerte: Alert;
+    niveau: NiveauAlerte;
+    message: string;
 }
+
+const rechercherAlerte = (
+    table: Alert[],
+    categorie: number,
+    valeur: number,
+    age: number,
+    typeMesureId: number
+): AlertResult | null => {
+
+    if (!Array.isArray(table) || table.length === 0) {
+        return null;
+    }
+
+    const alerte = table.find(item =>
+        Number(item.categorie_id) === Number(categorie) &&
+        Number(item.type_mesure_id) === Number(typeMesureId) &&
+        Number(item.age_min) <= Number(age) &&
+        Number(item.age_max) >= Number(age)
+    );
+
+    if (!alerte) return null;
+
+    const min = Number(alerte.val_min);
+    const max = Number(alerte.val_max);
+    const limite = Number(alerte.val_limit);
+    const mesure = Number(valeur);
+
+    let message: string;
+    let niveau: NiveauAlerte;
+
+    if (mesure < min - limite || mesure > max + limite) {
+        message = alerte.message_danger;
+        niveau = 'danger';
+    }
+    else if (mesure < min || mesure > max) {
+        message = alerte.message_warning;
+        niveau = 'warning';
+    }
+    else {
+        message = alerte.message;
+        niveau = 'normal';
+    }
+
+    return {
+        alerte,
+        niveau,
+        message
+    };
+};
+
+
+
 
 
 /*
@@ -148,12 +155,13 @@ export default function Dashboard() {
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [farms, setFarms] = useState<Farm[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
-  const [age, setAge] = useState<String>('');
+  const [age, setAge] = useState<string>();
   const [souche, setSouche] = useState<Souche>();
   const [vaccins, setVaccin] = useState<Vaccin[]>([]);
   const [vaccinations, setVaccination] = useState<Vaccination[]>([]);
   const [building, setBuilding] = useState<Building>();
   const [categorie, setCategorie] = useState<Categorie>();
+  const [alerts, setAlerts] = useState<Alert[]>([]);
 
 
   /*
@@ -174,13 +182,19 @@ export default function Dashboard() {
   const [humidity, setHumidity] = useState<number>();
   const [ammoniac, setAmmoniac] = useState<number>();
   const [poids, setPoids] = useState<number>();
+
   const [loading, setLoading] = useState(false);
-  const [alerts, setAlerts] = useState<AlertResult[]>([]);
+//  const [alerts, setAlerts] = useState<AlertResult[]>([]);
 
   const [temperatureDate, setTemperatureDate] = useState<string>();
   const [humidityDate, setHumidityDate] = useState<string>();
   const [ammoniacDate, setAmmoniacDate] = useState<string>();
   const [poidsDate, setPoidsDate] = useState<string>();
+
+  const [alertTemperature, setAlertTemperature] = useState<AlertResult | null>(null);
+  const [alertHumidity, setAlertHumidity] = useState<AlertResult | null>(null);
+  const [alertAmmoniac, setAlertAmmoniac] = useState<AlertResult | null>(null);
+  const [alertPoids, setAlertPoids] = useState<AlertResult | null>(null);
   /*
   |--------------------------------------------------------------------------
   | Chargement des fermes
@@ -188,251 +202,398 @@ export default function Dashboard() {
   */
 
 
-  const TYPE_MESURE = {
-  TEMPERATURE: 1,
-  HUMIDITE: 2,
-  
-  AMMONIAC: 3,
-  POIDS: 4,
+
+
+const loadCalendrierData = async (batiment: Building) => {
+  console.log('batiment', batiment)
+  setBuilding(batiment);
+
+  // Calcul de l'âge du bâtiment
+  let ageCalcule = "";
+
+  if (batiment.date_initial) {
+    const debut = new Date(batiment.date_initial);
+    const maintenant = new Date();
+
+    debut.setHours(0, 0, 0, 0);
+    maintenant.setHours(0, 0, 0, 0);
+
+    const ageJours = Math.floor(
+      (maintenant.getTime() - debut.getTime()) /
+        (1000 * 60 * 60 * 24)
+    );
+
+    ageCalcule = ageJours >= 0 ? String(ageJours) : "";
+  }
+
+  if(ageCalcule !== undefined) setAge(ageCalcule);
+
+  // Réinitialisation
+  setSouche(undefined);
+  setCategorie(undefined);
+  setVaccin([]);
+  setVaccination([]);
+
+  try {
+    console.log("Bâtiment :", batiment);
+
+    // 1. Charger les vaccinations
+    const vaccinationsData = await vaccinationApi.getByField(
+      "building_id",
+      Number(batiment.id)
+    );
+
+    setVaccination(
+      Array.isArray(vaccinationsData)
+        ? vaccinationsData
+        : []
+    );
+
+    // 2. Vérifier la souche du bâtiment
+    if (!batiment.souche_id) {
+      console.warn("Aucune souche associée au bâtiment");
+      return;
+    }
+
+    // 3. Charger la souche
+    const soucheData = await soucheApi.getById(
+      batiment.souche_id
+    );
+
+    console.log("SOUCHE COMPLÈTE :", soucheData);
+
+    if (!soucheData) {
+      console.warn("Souche introuvable");
+      return;
+    }
+
+    setSouche(soucheData);
+
+    console.log("SOUCHE ID :", soucheData.id);
+    console.log("CATÉGORIE ID :", soucheData.categorie_id);
+
+    // 4. Vérifier la catégorie
+    if (!soucheData.categorie_id) {
+      console.warn("Aucune catégorie associée à la souche");
+      return;
+    }
+
+    // 5. Charger la catégorie
+    const categorieData = await categorieApi.getById(
+      soucheData.categorie_id
+    );
+
+    console.log("CATÉGORIE :", categorieData);
+
+    setCategorie(categorieData ?? undefined);
+
+    // 6. Charger les vaccins de cette catégorie
+    const vaccinsData = await vaccinApi.getByField(
+      "categorie_id",
+      soucheData.categorie_id
+    );
+
+    setVaccin(
+      Array.isArray(vaccinsData)
+        ? vaccinsData
+        : []
+    );
+
+  } catch (error) {
+    console.error(
+      "Erreur de chargement du calendrier vaccinal :",
+      error
+    );
+  }
 };
 
-  // Alertes correspondant aux différentes mesures
-  const temperatureAlert = alerts.find(
-    a => a.type_mesure_id === TYPE_MESURE.TEMPERATURE
-  );
+/* Pour charger les mesure */ 
 
-  const humidityAlert = alerts.find(
-    a => a.type_mesure_id === TYPE_MESURE.HUMIDITE
-  );
-
-  const poidsAlert = alerts.find(
-    a => a.type_mesure_id === TYPE_MESURE.POIDS
-  );
-
-  const ammoniacAlert = alerts.find(
-    a => a.type_mesure_id === TYPE_MESURE.AMMONIAC
-  );
-
-  const loadCalendrierData = async (batiment: Building) => {
-    setBuilding(batiment);
-
-    // 1. Calculer l'âge du bâtiment
-    if (batiment.date_initial) {
-      const debut = new Date(batiment.date_initial);
-      const maintenant = new Date();
-
-      debut.setHours(0, 0, 0, 0);
-      maintenant.setHours(0, 0, 0, 0);
-
-      const ageJours = Math.floor(
-        (maintenant.getTime() - debut.getTime()) /
-          (1000 * 60 * 60 * 24)
-      );
-
-      setAge(ageJours >= 0 ? String(ageJours) : "");
-    } else {
-      setAge("");
-    }
-
-    // Réinitialiser les anciennes données
-    setSouche(undefined);
-    setCategorie(undefined);
-    setVaccin([]);
-    setVaccination([]);
+const loadDeviceMeasures = async (deviceCode: string) => {
+    if (!deviceCode) return;
 
     try {
-      // 2. Charger les vaccinations réalisées du bâtiment
-      const vaccinationsData = await vaccinationApi.getByField(
-        "building_id",
-        Number(batiment.id)
-      );
-
-      setVaccination(vaccinationsData ?? []);
-
-      // 3. Charger la souche du bâtiment
-      if (!batiment.souche_id) return;
-
-      const soucheData = await soucheApi.getById(
-        batiment.souche_id
-      );
-
-      if (!soucheData) return;
-
-      setSouche(soucheData);
-
-      // 4. Charger la catégorie de la souche
-      if (!soucheData.categorie_id) return;
-
-      const categorieData = await categorieApi.getById(
-        soucheData.categorie_id
-      );
-
-      setCategorie(categorieData ?? undefined);
-
-      // 5. Charger le programme vaccinal de cette catégorie
-      const vaccinsData = await vaccinApi.getByField(
-        "categorie_id",
-        Number(soucheData.categorie_id)
-      );
-
-      setVaccin(vaccinsData ?? []);
-    } catch (error) {
-      console.error(
-        "Erreur de chargement du calendrier vaccinal :",
-        error
-      );
-    }
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const restoreDashboard = async () => {
-      try {
-        // 1. Charger les fermes
-        const farmsData = await farmApi.getAll();
-
-        if (cancelled) return;
-
-        setFarms(farmsData ?? []);
-
-        const saved = dashboardCookie.get();
-
-        if (!saved?.farmId) return;
-
-        // Vérifier que la ferme existe toujours
-        const farmExists = farmsData?.some(
-          (farm) => String(farm.id) === saved.farmId
+        const mesureData = await mesureApi.getByField(
+            'device_code',
+            deviceCode
         );
 
-        if (!farmExists) {
+        if (!Array.isArray(mesureData) || mesureData.length === 0) {
+            console.warn("Aucune mesure disponible");
+            return;
+        }
+
+        const getLast = (typeId: number) => {
+            const mesures = mesureData
+                .filter(item => Number(item.type_mesure_id) === typeId)
+                .sort(
+                    (a, b) =>
+                        new Date(b.date).getTime() -
+                        new Date(a.date).getTime()
+                );
+
+            return mesures[0];
+        };
+
+        const lastTemperature = getLast(1);
+        const lastHumidity = getLast(2);
+        const lastAmmoniac = getLast(3);
+        const lastPoids = getLast(4);
+
+        if (lastTemperature) {
+            setTemperature(Number(lastTemperature.val));
+            setTemperatureDate(lastTemperature.date);
+        }
+
+        if (lastHumidity) {
+            setHumidity(Number(lastHumidity.val));
+            setHumidityDate(lastHumidity.date);
+        }
+
+        if (lastAmmoniac) {
+            setAmmoniac(Number(lastAmmoniac.val));
+            setAmmoniacDate(lastAmmoniac.date);
+        }
+
+        if (lastPoids) {
+            setPoids(Number(lastPoids.val));
+            setPoidsDate(lastPoids.date);
+        }
+
+    } catch (error) {
+        console.error("Erreur chargement mesures :", error);
+    }
+};
+
+
+/* restitution des anciennes données */
+useEffect(() => {
+  let cancelled = false;
+
+  const restoreDashboard = async () => {
+    try {
+      // 1. Charger les fermes
+      const farmsData = await farmApi.getAll();
+
+      if (cancelled) return;
+
+      const farmList = farmsData ?? [];
+      setFarms(farmList);
+
+      if (farmList.length === 0) return;
+
+      const saved = dashboardCookie.get();
+
+      // 2. Déterminer la ferme à sélectionner
+      let farmId = saved?.farmId ?? "";
+
+      // Une seule ferme : sélection automatique
+      if (farmList.length === 1) {
+        farmId = String(farmList[0].id);
+      }
+
+      // Vérifier que la ferme enregistrée existe
+      const farmExists = farmList.some(
+        farm => String(farm.id) === farmId
+      );
+
+      if (!farmExists) {
+        farmId = "";
+
+        if (farmList.length > 1) {
           dashboardCookie.clear();
           return;
         }
 
-        setSelectedFarm(saved.farmId);
-
-        // Pas de bâtiment enregistré
-        if (!saved.buildingId) return;
-
-        // 2. Charger les bâtiments de la ferme
-        const buildingsData = await buildingApi.getByField(
-          "farm_id",
-          saved.farmId
-        );
-
-        if (cancelled) return;
-
-        setBuildings(buildingsData ?? []);
-
-        const building = buildingsData?.find(
-          (item) => String(item.id) === saved.buildingId
-        );
-
-        if (!building) {
-          dashboardCookie.save({
-            farmId: saved.farmId,
-            buildingId: "",
-            deviceCode: "",
-          });
-          return;
-        }
-
-        setSelectedBuilding(saved.buildingId);
-
-        // 3. Restaurer l'âge et la souche du bâtiment
-        if (building.date_initial) {
-          const debut = new Date(building.date_initial);
-          const maintenant = new Date();
-
-          debut.setHours(0, 0, 0, 0);
-          maintenant.setHours(0, 0, 0, 0);
-
-          const ageJours = Math.floor(
-            (maintenant.getTime() - debut.getTime()) /
-              (1000 * 60 * 60 * 24)
-          );
-
-          setAge(ageJours >= 0 ? String(ageJours) : "");
-        } else {
-          setAge("");
-        }
-
-
-
-
-        // Charger toutes les données du calendrier
-        await loadCalendrierData(building);
-
-        if (building.souche_id) {
-          const soucheData = await soucheApi.getById(
-            building.souche_id
-          );
-
-          if (cancelled) return;
-
-          setSouche(soucheData ?? undefined);
-        } else {
-          setSouche(undefined);
-        }
-
-        // 4. Charger les devices du bâtiment
-        const devicesData = await deviceApi.getByField(
-          "building_id",
-          saved.buildingId
-        );
-
-        if (cancelled) return;
-
-        setDevices(devicesData ?? []);
-
-        const deviceExists = devicesData?.some(
-          (device) => String(device.code) === saved.deviceCode
-        );
-
-        if (!saved.deviceCode || !deviceExists) {
-          if (saved.deviceCode) {
-            dashboardCookie.save({
-              farmId: saved.farmId,
-              buildingId: saved.buildingId,
-              deviceCode: "",
-            });
-          }
-          return;
-        }
-
-        // 5. Restaurer le device
-        setSelectedDevice(saved.deviceCode);
-      } catch (error) {
-        if (!cancelled) {
-          console.error(
-            "Erreur de restauration du dashboard :",
-            error
-          );
-        }
+        farmId = String(farmList[0].id);
       }
-    };
 
-    void restoreDashboard();
+      setSelectedFarm(farmId);
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      // 3. Charger les bâtiments de la ferme
+      const buildingsData = await buildingApi.getByField(
+        "farm_id",
+        farmId
+      );
+
+      if (cancelled) return;
+
+      console.log('can', buildingsData)
+
+      const buildingList = buildingsData ?? [];
+      setBuildings(buildingList);
+
+      console.log("Bâtiments chargés :", buildingList);
+
+      // 4. Restaurer le bâtiment
+      let buildingId = saved?.buildingId ?? "";
+
+      // Un seul bâtiment : sélection automatique
+      if (buildingList.length === 1) {
+        buildingId = String(buildingList[0].id);
+      }
+
+      if (!buildingId) return;
+
+      const selectedBuildingData = buildingList.find(
+        item => String(item.id) === buildingId
+      );
+
+      if (!selectedBuildingData) {
+        dashboardCookie.save({
+          farmId,
+          buildingId: "",
+          deviceCode: "",
+        });
+        return;
+      }
+
+      setSelectedBuilding(buildingId);
+
+      // 5. Charger les données du calendrier
+      await loadCalendrierData(selectedBuildingData);
+
+      if (cancelled) return;
+      console.log('c',cancelled)
+
+      // 6. Charger les devices
+      const devicesData = await deviceApi.getByField(
+        "building_id",
+        buildingId
+      );
 
 
-  useEffect(() => {
-  if (!selectedDevice) {
-    setHistory([]);
-    setTemperature(undefined);
-    setHumidity(undefined);
-    setAmmoniac(undefined);
-    setPoids(undefined);
-    setAlerts([]);
-    return;
-  }
+      console.log('SoucheDevice', devicesData)
 
-  void loadHistory();
+      if (cancelled) return;
+
+      const deviceList = devicesData ?? [];
+      setDevices(deviceList);
+
+      // 7. Restaurer le device
+      const deviceExists = deviceList.some(
+        device => String(device.code) === saved?.deviceCode
+      );
+
+      if (saved?.deviceCode && deviceExists) {
+        setSelectedDevice(saved.deviceCode);
+      }
+
+      // 8. Mettre à jour le cookie
+      dashboardCookie.save({
+        farmId,
+        buildingId,
+        deviceCode:
+          saved?.deviceCode && deviceExists
+            ? saved.deviceCode
+            : "",
+      });
+
+    } catch (error) {
+      if (!cancelled) {
+        console.error(
+          "Erreur de restauration du dashboard :",
+          error
+        );
+      }
+    }
+  };
+
+  void restoreDashboard();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
+/* Charger les Alert */
+useEffect(() => {
+    alertApi.getAll().then(data => {
+        console.log('Alerts', data);
+        if(data !== null) setAlerts(data);
+    });
+}, []);
+
+
+
+useEffect(() => {
+    if (!alerts.length || !categorie?.id || age === undefined) {
+        return;
+    }
+
+    if (temperature !== undefined) {
+        const resultat = rechercherAlerte(
+            alerts,
+            Number(categorie.id),
+            temperature,
+            Number(age),
+            1
+        );
+
+        setAlertTemperature(resultat);
+    }
+
+    if (humidity !== undefined) {
+        const resultat = rechercherAlerte(
+            alerts,
+            Number(categorie.id),
+            humidity,
+            Number(age),
+            2
+        );
+
+        setAlertHumidity(resultat);
+    }
+
+    if (ammoniac !== undefined) {
+        const resultat = rechercherAlerte(
+            alerts,
+            Number(categorie.id),
+            ammoniac,
+            Number(age),
+            3
+        );
+
+        setAlertAmmoniac(resultat);
+    }
+
+    if (poids !== undefined) {
+        const resultat = rechercherAlerte(
+            alerts,
+            Number(categorie.id),
+            poids,
+            Number(age),
+            4
+        );
+
+        setAlertPoids(resultat);
+    }
+
+}, [
+    alerts,
+    categorie,
+    age,
+    temperature,
+    humidity,
+    ammoniac,
+    poids
+]);
+
+
+
+useEffect(() => {
+    if (!selectedDevice) {
+        setTemperature(undefined);
+        setHumidity(undefined);
+        setAmmoniac(undefined);
+        setPoids(undefined);
+        setHistory([]);
+        return;
+    }
+
+    void loadDeviceMeasures(selectedDevice);
+    void loadHistory();
+
 }, [selectedDevice]);
   /*
   |--------------------------------------------------------------------------
@@ -440,40 +601,34 @@ export default function Dashboard() {
   |--------------------------------------------------------------------------
   */
 
-  const optionFarm = useMemo(
+const optionFarm = useMemo(
     () =>
       farms.map((farm) => ({
         value: String(farm.id),
         label: farm.name,
       })),
     [farms]
-  );
+);
 
-  const optionBuilding = useMemo(
-    () =>
-      buildings.map((building) => ({
-        value: String(building.id),
-        label: building.name,
-      })),
-    [buildings]
-  );
+const optionBuilding = useMemo(
+() =>
+    buildings.map((building) => ({
+    value: String(building.id),
+    label: building.name,
+    })),
+[buildings]
+);
 
-  /*
-   * IMPORTANT :
-   *
-   * mesure.device_code contient le code du device.
-   *
-   * Donc on utilise device.code comme value.
-   */
-
-  const optionDevice = useMemo(
-    () =>
-      devices.map((device) => ({
-        value: String(device.code),
-        label: device.code,
-      })),
+const optionDevice = useMemo(
+() =>
+    devices.map((device) => ({
+    value: String(device.code),
+    label: device.code,
+    })),
     [devices]
-  );
+);
+
+
 
   /*
   |--------------------------------------------------------------------------
@@ -481,294 +636,300 @@ export default function Dashboard() {
   |--------------------------------------------------------------------------
   */
 
-  const changeFarm = async (value: string) => {
-    console.log("Selected farm:", value);
+    const changeFarm = async (value: string) => {
+        console.log("Selected farm:", value);
 
-    setSelectedFarm(value);
+        setSelectedFarm(value);
 
-    dashboardCookie.save({
-      farmId: value,
-      buildingId: "",
-      deviceCode: "",
-    });
+        dashboardCookie.save({
+        farmId: value,
+        buildingId: "",
+        deviceCode: "",
+        });
 
-    /*
-     * Reset bâtiment + device
-     */
+        /*
+        * Reset bâtiment + device
+        */
 
-    setSelectedBuilding("");
-    setSelectedDevice("");
+        setSelectedBuilding("");
+        setSelectedDevice("");
 
-    setBuildings([]);
-    setDevices([]);
-    setHistory([]);
+        setBuildings([]);
+        setDevices([]);
+        setHistory([]);
 
-    setTemperature(undefined);
-    setHumidity(undefined);
-    setAmmoniac(undefined);
-    setPoids(undefined);
+        setTemperature(undefined);
+        setHumidity(undefined);
+        setAmmoniac(undefined);
+        setPoids(undefined);
 
-    if (!value) {
-      return;
-    }
-
-    try {
-      const data = await buildingApi.getByField(
-        "farm_id",
-        value
-      );
-
-      if (data) {
-        setBuildings(data);
-      }
-    } catch (error) {
-      console.error(
-        "Erreur chargement bâtiments :",
-        error
-      );
-    }
-  };
-
-  /*
-  |--------------------------------------------------------------------------
-  | Changement de bâtiment
-  |--------------------------------------------------------------------------
-  */
-
-const changeBuilding = async (value: string) => {
-  setSelectedBuilding(value);
-
-  dashboardCookie.save({
-    farmId: selectedFarm,
-    buildingId: value,
-    deviceCode: "",
-  });
-
-  setSelectedDevice("");
-  setDevices([]);
-  setHistory([]);
-
-  setTemperature(undefined);
-  setHumidity(undefined);
-  setAmmoniac(undefined);
-  setPoids(undefined);
-  setAlerts([]);
-
-  if (!value) {
-    setBuilding(undefined);
-    setSouche(undefined);
-    setCategorie(undefined);
-    setVaccin([]);
-    setVaccination([]);
-    setAge("");
-    return;
-  }
-
-  const batiment = buildings.find(
-    (item) => String(item.id) === value
-  );
-
-  if (!batiment) return;
-
-  // Charger toutes les données du calendrier
-  await loadCalendrierData(batiment);
-
-  // Charger les appareils du bâtiment
-  try {
-    const devicesData = await deviceApi.getByField(
-      "building_id",
-      value
-    );
-
-    setDevices(devicesData ?? []);
-  } catch (error) {
-    console.error("Erreur chargement devices :", error);
-  }
-};
-  /*
-  |--------------------------------------------------------------------------
-  | Changement de device
-  |--------------------------------------------------------------------------
-  */
-
-  const changeDevice = (value: string) => {
-    console.log(  "Selected device:", value  );
-
-    setSelectedDevice(value);
-
-    dashboardCookie.save({
-      farmId: selectedFarm,
-      buildingId: selectedBuilding,
-      deviceCode: value,
-    });
-
-    /*
-     * Reset anciennes valeurs
-     */
-
-    setTemperature(undefined);
-    setHumidity(undefined);
-    setAmmoniac(undefined);
-    setPoids(undefined);
-
-    setHistory([]);
-
-  
-  };
-
-  
-  /*
-  |--------------------------------------------------------------------------
-  | Transformer les mesures
-  |--------------------------------------------------------------------------
-  |
-  | API :
-  |
-  | [
-  |   {
-  |     type_mesure_id: 1,
-  |     val: 28.5,
-  |     date: "..."
-  |   },
-  |   {
-  |     type_mesure_id: 2,
-  |     val: 65,
-  |     date: "..."
-  |   }
-  | ]
-  |
-  | devient :
-  |
-  | [
-  |   {
-  |     time: "...",
-  |     temperature: 28.5,
-  |     humidity: 65
-  |   }
-  | ]
-  |
-  */
-
-  const transformMesures = (
-    mesures: Mesure[]
-  ): Measures[] => {
-    const grouped = new Map<string, Measures>();
-
-    mesures.forEach((mesure) => {
-
-      const date = new Date(mesure.date);
-      date.setMilliseconds(0);
-      date.setSeconds(0);
-
-      const time = date.toISOString();
-
-      if (!grouped.has(time)) {
-        grouped.set(time, { time });
-      }
-
-      const current = grouped.get(time)!;
-      const value = Number(mesure.val);
-
-      switch (mesure.type_mesure_id) {
-
-        case TYPE_MESURE.TEMPERATURE:
-          current.temperature = value;
-          current.temperatureDate = mesure.date;
-          break;
-
-        case TYPE_MESURE.HUMIDITE:
-          current.humidity = value;
-          current.humidityDate = mesure.date;
-          break;
-
-        case TYPE_MESURE.AMMONIAC:
-          current.ammoniac = value;
-          current.ammoniacDate = mesure.date;
-          break;
-
-        case TYPE_MESURE.POIDS:
-          current.poids = value;
-          current.poidsDate = mesure.date;
-          break;
-
-        default:
-          console.warn(
-            "Type de mesure inconnu :",
-            mesure.type_mesure_id
-          );
-      }
-    });
-
-    return Array.from(grouped.values()).sort(
-      (a, b) =>
-        new Date(a.time).getTime() -
-        new Date(b.time).getTime()
-    );
-  };
-
-
-
-  const loadAlerts = async (last: Measures) => {
-    try {
-      const mesures = [
-        {
-          type_mesure_id: TYPE_MESURE.TEMPERATURE,
-          valeur: last.temperature,
-          age: Number(age),
-          categorie_id: souche?.categorie_id,
-          souche_id: souche?.id,
-        },
-        {
-          type_mesure_id: TYPE_MESURE.HUMIDITE,
-          valeur: last.humidity,
-          age: Number(age),
-          categorie_id: souche?.categorie_id,
-          souche_id: souche?.id,
-        },
-        {
-          type_mesure_id: TYPE_MESURE.POIDS,
-          valeur: last.poids,
-          age: Number(age),
-          categorie_id: souche?.categorie_id,
-          souche_id: souche?.id,
-        },
-        {
-          type_mesure_id: TYPE_MESURE.AMMONIAC,
-          valeur: last.ammoniac,
-          age: Number(age),
-          categorie_id: souche?.categorie_id,
-          souche_id: souche?.id,
-        },
-      ].filter(
-        (m) =>
-          m.valeur !== undefined &&
-          m.valeur !== null
-      );
-
-      if (!mesures.length) {
-        setAlerts([]);
+        if (!value) {
         return;
-      }
+        }
 
-      const res = await axiosClient.post<AlertResult[]>(
-        "/alert/messages",
-        { mesures }
-      );
+        try {
+        const data = await buildingApi.getByField(
+            "farm_id",
+            value
+        );
+        console.log('batiment', data)
+        if (data) {
+            setBuildings(data);
+        }
+        } catch (error) {
+        console.error(
+            "Erreur chargement bâtiments :",
+            error
+        );
+        }
+    };
 
-      console.log("Résultat alertes :", res.data);
-      setAlerts(res.data);
+    /*
+    |--------------------------------------------------------------------------
+    | Changement de bâtiment
+    |--------------------------------------------------------------------------
+    */
 
+    const changeBuilding = async (value: string) => {
+        setSelectedBuilding(value);
+        
+        dashboardCookie.save({
+        farmId: selectedFarm,
+        buildingId: value,
+        deviceCode: "",
+        });
+
+        setSelectedDevice("");
+        setDevices([]);
+        setHistory([]);
+
+        setTemperature(undefined);
+        setHumidity(undefined);
+        setAmmoniac(undefined);
+        setPoids(undefined);
+     
+
+        if (!value) {
+        setBuilding(undefined);
+        setSouche(undefined);
+        setCategorie(undefined);
+        setVaccin([]);
+        setVaccination([]);
+        setAge(undefined);
+        return;
+        }
+
+        const batiment = buildings.find(
+        (item) => String(item.id) === value
+        );
+
+        console.log('batiment', batiment)
+        if (!batiment) {
+            console.log('Le type de Bâtiment est introuvable')
+            return;
+        }
+
+        // Charger toutes les données du calendrier
+        //await loadCalendrierData(batiment);
+
+        //calcule de l'age
+        
+
+        const dataAge = () => {
+          const dateInitiale = new Date(batiment.date_initial);
+          const aujourdHui = new Date();
+
+          const difference = aujourdHui.getTime() - dateInitiale.getTime();
+
+          const nombreDeJours = Math.floor(
+              difference / (1000 * 60 * 60 * 24)
+          );
+
+          return String(nombreDeJours);
+        };
+
+        setAge(dataAge());
+
+
+        // Charger les appareils du bâtiment
+        try {
+          const devicesData = await deviceApi.getByField(
+              "building_id",
+              value
+          );
+
+          setDevices(devicesData ?? []);
+          } catch (error) {
+          console.error("Erreur chargement devices :", error);
+        }
+
+        // Charger la souche
+        
+        const soucheData = await soucheApi.getById(batiment.souche_id);
+
+        if (soucheData) {
+            setSouche(soucheData);
+
+            const categorieData = await categorieApi.getById(
+                soucheData.categorie_id
+            );
+
+            setCategorie(categorieData ?? undefined);
+        }
+
+        // Charger les vaccination
+        try {
+            const vaccinationData = await vaccinationApi.getByField('building_id', batiment.id)
+            if(vaccinationData != null)  setVaccination(vaccinationData);
+            console.log('categorieData', vaccinationData)
+        } 
+        catch (error) {
+            console.error("Erreur chargement Catgeorie :", error);
+        }
+
+        
+    };
+
+    /*
+    |--------------------------------------------------------------------------
+    | Changement de device
+    |--------------------------------------------------------------------------
+    */
+
+    const changeDevice = async (value: string) => {
       
+        console.log(  "Selected device:", value  );
 
-    } catch (error) {
-      console.error(
-        "Erreur chargement alertes :",
-        error
-      );
+        setSelectedDevice(value);
 
-      setAlerts([]);
-    }
-  };
+        dashboardCookie.save({
+        farmId: selectedFarm,
+        buildingId: selectedBuilding,
+        deviceCode: value,
+        });
+
+        // Charger les vaccination
+
+        setTemperature(undefined);
+        setHumidity(undefined);
+        setAmmoniac(undefined);
+        setPoids(undefined);
+
+        try {
+          const mesureData = await mesureApi.getByField('device_code', value)
+          console.log('mesureData', mesureData)
+          
+          
+
+          const mesureTemperature = mesureData.filter(item => item.type_mesure_id == '1')
+          const mesureHumidite = mesureData.filter(item => item.type_mesure_id == "2")
+          const mesureAmmoniac = mesureData.filter(item => item.type_mesure_id == "3")
+          const mesurePoids = mesureData.filter(item => item.type_mesure_id == "4")
+
+          /* Les dernieres mesures */
+          
+          const lastTemperature = mesureTemperature[mesureTemperature.length -1].val
+          const lastTemperatureDate = mesureTemperature[mesureTemperature.length -1].date
+          setTemperature(Number(lastTemperature))
+          setTemperatureDate(lastTemperatureDate)
+          
+          const lastHumidite = mesureHumidite[mesureHumidite.length -1].val
+          const lastHumiditeDate = mesureHumidite[mesureHumidite.length -1].date
+          setHumidity(Number(lastHumidite))
+          setHumidityDate(lastHumiditeDate)
+
+          const lastAmmoniac = mesureAmmoniac[mesureAmmoniac.length -1].val
+          const lastAmmoniacDate = mesureAmmoniac[mesureAmmoniac.length -1].date
+          setAmmoniac(Number(lastAmmoniac))
+          setAmmoniacDate(lastAmmoniacDate)
+
+          const lastPoids = mesurePoids[mesurePoids.length -1].val
+          const lastPoidsDate = mesurePoids[mesurePoids.length -1].date
+          setPoids(Number(lastPoids))
+          setPoidsDate(lastPoidsDate)
+
+
+
+        } 
+        catch (error) {
+            console.error("Erreur chargement Mesure :", error);
+
+        }
+
+
+          /*************************************
+          ****** *les alerts ******************
+          ************************************ */
+          //Charger les alerts
+       
+          if(categorie){
+              console.log("Alerts :", alerts);
+              const test = alerts.find(item => Number(item.id) === 10);
+              console.log("Alerte ID 10 :", test);
+           
+                /* Les alerts */
+
+                /* Les alerts Temperaure */
+                const resultatTemperature = rechercherAlerte(
+                    alerts,
+                    Number(categorie.id),
+                    Number(temperature),
+                    Number(age),
+                    1
+                );
+                setAlertTemperature(resultatTemperature);
+              
+                /* Les alerts Humidity */
+                const resultatHumidity = rechercherAlerte(
+                      alerts,
+                      Number(categorie.id),
+                      Number(humidity),
+                      Number(age),
+                      2
+                  );
+                  setAlertHumidity(resultatHumidity);
+
+                /* Les alertes Ammoniac */
+                const resultatAmmoniac = rechercherAlerte(
+                      alerts,
+                      Number(categorie.id),
+                      Number(humidity),
+                      Number(age),
+                      2
+                  );
+                  setAlertHumidity(resultatAmmoniac);
+
+                /* Les Poids */
+                const resultatPoids = rechercherAlerte(
+                      alerts,
+                      Number(categorie.id),
+                      Number(humidity),
+                      Number(age),
+                      2
+                  );
+                  setAlertHumidity(resultatPoids);
+             
+
+                
+
+                /* Les alerts Ammoniac */
+                
+
+          }
+
+        
+
+        /*
+        * Reset anciennes valeurs
+        */
+
+        
+
+        setHistory([]);
+
+    };
+ 
+
 
 
   /*
@@ -780,68 +941,51 @@ const changeBuilding = async (value: string) => {
 
 
 const loadHistory = async () => {
-  if (!selectedDevice) return;
+    if (!selectedDevice) return;
 
-  setLoading(true);
+    setLoading(true);
 
-  try {
-    const res = await axiosClient.get<Mesure[]>(
-      `/mesures/device/${selectedDevice}`
-    );
+    try {
+        const data = await mesureApi.getByField('device_code', selectedDevice)
+            
 
-    const mesures = res.data ?? [];
+        const mesures = data ?? [];
 
-    const formatted = transformMesures(mesures);
+        console.log("Historique récupéré :", mesures);
 
-    setHistory(formatted);
+        if (!souche || !souche.id || !souche.categorie_id || !age) {
+            console.warn("Souche, catégorie ou âge indisponible", {
+                souche,
+                age
+            });
+            return;
+        }
 
-    // Rechercher la dernière mesure de chaque capteur indépendamment
-    const getLastMeasurement = (
-      field: keyof Measures
-    ): Measures | undefined => {
-      return [...formatted]
-        .reverse()
-        .find((item) => item[field] !== undefined);
-    };
+        // Traitement de l'historique ici
 
-    const lastTemperature = getLastMeasurement("temperature");
-    const lastHumidity = getLastMeasurement("humidity");
-    const lastAmmoniac = getLastMeasurement("ammoniac");
-    const lastPoids = getLastMeasurement("poids");
-
-    // Valeurs actuelles
-    setTemperature(lastTemperature?.temperature);
-    setHumidity(lastHumidity?.humidity);
-    setAmmoniac(lastAmmoniac?.ammoniac);
-    setPoids(lastPoids?.poids);
-
-    // Dates individuelles
-    setTemperatureDate(lastTemperature?.temperatureDate);
-    setHumidityDate(lastHumidity?.humidityDate);
-    setAmmoniacDate(lastAmmoniac?.ammoniacDate);
-    setPoidsDate(lastPoids?.poidsDate);
-
-    // Préparer les dernières valeurs pour les alertes
-    const lastMeasures: Measures = {
-      time: new Date().toISOString(),
-      temperature: lastTemperature?.temperature,
-      humidity: lastHumidity?.humidity,
-      ammoniac: lastAmmoniac?.ammoniac,
-      poids: lastPoids?.poids,
-    };
-
-    await loadAlerts(lastMeasures);
-
-  } catch (error) {
-    console.error(
-      "Erreur chargement mesures :",
-      error
-    );
-  } finally {
-    setLoading(false);
-  }
+    } catch (error) {
+        console.error("Erreur chargement historique :", error);
+    } finally {
+        setLoading(false);
+    }
 };
 
+
+/* Liste Vaccins  */
+  useEffect(() => {
+        vaccinApi.getAll().then(data => {
+      console.log('vaccins', data)
+      if(data !== null) setVaccin( data)
+    })  
+  }, []);
+
+  /* Liste des alerts  */
+  useEffect(() => {
+        alertApi.getAll().then(data => {
+      console.log('Alerts', data)
+      if(data !== null) setAlerts( data)
+    })  
+  }, []);
 
 
   /*
@@ -871,167 +1015,7 @@ const loadHistory = async () => {
   |--------------------------------------------------------------------------
   */
 
-  useEffect(() => {
-    const handleSensorData = (
-      data: SensorData
-    ) => {
-      console.log( "Sensor data:",  data  );
 
-      /*
-       * Vérifier le device
-       */
-
-      if (
-        String(data.device_code) !==  String(selectedDevice)
-      ) {
-        return;
-      }
-
-      const value =  Number(data.val);
-
-      /*
-       * Mise à jour de la valeur actuelle
-       */
-
-      switch (
-        data.type_mesure_id
-      ) {
-        case TYPE_MESURE.TEMPERATURE:
-          setTemperature(value);
-          break;
-
-        case TYPE_MESURE.HUMIDITE:
-          setHumidity(value);
-          break;
-
-        case TYPE_MESURE.AMMONIAC:
-          setAmmoniac(value);
-          break;
-
-        case TYPE_MESURE.POIDS:
-          setPoids(value);
-          break;
-
-        default:
-          return;
-      }
-
-      /*
-       * Mise à jour de l'historique
-       */
-
-      setHistory((prev) => {
-        const date = new Date(data.date);
-        date.setMilliseconds(0);
-        const time = date.toISOString();
-
-        /*
-         * Chercher un point existant
-         * à cette date.
-         */
-
-        const existingIndex =
-          prev.findIndex(
-            (item) =>
-              item.time === time
-          );
-
-        /*
-         * Si le point existe déjà,
-         * on le complète.
-         */
-
-        if (existingIndex !== -1) {
-          const updated = [
-            ...prev,
-          ];
-
-          const current = {
-            ...updated[
-              existingIndex
-            ],
-          };
-
-          switch (
-            data.type_mesure_id
-          ) {
-            case TYPE_MESURE.TEMPERATURE:
-              current.temperature = value;
-              break;
-
-            case TYPE_MESURE.HUMIDITE:
-              current.humidity =  value;
-              break;
-
-            case TYPE_MESURE.AMMONIAC:
-              current.ammoniac =  value;
-              break;
-
-            case TYPE_MESURE.POIDS:
-              current.poids =  value;
-              break;
-          }
-
-          updated[
-            existingIndex
-          ] = current;
-
-          return updated;
-        }
-
-        /*
-         * Sinon créer un nouveau point
-         */
-
-        const newPoint: Measures = {
-          time,
-        };
-
-        switch (
-          data.type_mesure_id
-        ) {
-          case TYPE_MESURE.TEMPERATURE:
-            newPoint.temperature =
-              value;
-            break;
-
-          case TYPE_MESURE.HUMIDITE:
-            newPoint.humidity = value;
-            break;
-
-          case TYPE_MESURE.AMMONIAC:
-            newPoint.ammoniac = value;
-            break;
-
-          case TYPE_MESURE.POIDS:
-            newPoint.poids = value;
-            break;
-        }
-
-        /*
-         * Garder maximum 50 points
-         */
-
-        return [
-          ...prev.slice(-49),
-          newPoint,
-        ];
-      });
-    };
-
-    socket.on(
-      "sensor-data",
-      handleSensorData
-    );
-
-    return () => {
-      socket.off(
-        "sensor-data",
-        handleSensorData
-      );
-    };
-
-  }, [selectedDevice]);
 
   /*
   |--------------------------------------------------------------------------
@@ -1374,55 +1358,52 @@ const loadHistory = async () => {
                 title="Température"
                 metricType="temperature"
                 current={temperature ?? 0}
-                min={Number(temperatureAlert?.alert?.val_min)}
-                max={Number(temperatureAlert?.alert?.val_max)}
+                min={Number(alertTemperature?.alerte.val_min)}
+                max={Number(alertTemperature?.alerte.val_max)}
                 gaugeMin={0}
                 gaugeMax={50}
                 unit="°C"
-                message={temperatureAlert?.message}
+                message={alertTemperature?.message}
               />
           
 
-           
+            
               <MetricGaugeCard
                 title="Humidité"
                 metricType="humidity"
                 current={humidity ?? 0}
-                min={Number(humidityAlert?.alert?.val_min)}
-                max={Number(humidityAlert?.alert?.val_max)}
+                min={Number(alertHumidity?.alerte.val_min)}
+                max={Number(alertHumidity?.alerte.val_max)}
                 gaugeMin={0}
                 gaugeMax={100}
                 unit="%"
-                message={humidityAlert?.message}
+                message={alertHumidity?.message}
               />
             
-
-            
-              <MetricGaugeCard
-                title="Poids Moyen"
-                metricType="weight"
-                current={poids ?? 0}
-                min={Number(poidsAlert?.alert?.val_min)}
-                max={Number(poidsAlert?.alert?.val_max)}
-                gaugeMin={0}
-                gaugeMax={5}
-                unit="kg"
-                message={poidsAlert?.message}
-              />
-          
-
             <MetricGaugeCard
               title="Ammoniac"
               metricType="ammonia"
               current={ammoniac ?? 0}
-              min={Number(ammoniacAlert?.alert?.val_min)}
-              max={Number(ammoniacAlert?.alert?.val_max)}
+              min={Number(alertAmmoniac?.alerte.val_min)}
+              max={Number(alertAmmoniac?.alerte.val_max)}
               gaugeMin={0}
               gaugeMax={100}
               unit="ppm"
-              message={ammoniacAlert?.message}
+              message={alertAmmoniac?.message}
             />
 
+            <MetricGaugeCard
+                title="Poids Moyen"
+                metricType="weight"
+                current={poids ?? 0}
+                min={Number(alertPoids?.alerte.val_min)}
+                max={Number(alertPoids?.alerte.val_max)}
+                gaugeMin={0}
+                gaugeMax={5}
+                unit="kg"
+                message={alertPoids?.message}
+              />
+          
           </div>
 
         </div>

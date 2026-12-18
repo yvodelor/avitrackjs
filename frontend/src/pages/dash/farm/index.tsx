@@ -15,7 +15,7 @@ import  Button  from "@/components/button/Button";
 import ComponentCard from "@/components/common/ComponentCard";
 
 import {Edit,  BookOpen} from 'lucide-react'
-
+import { useAuth } from "@/context/authContext";
 
 
 
@@ -23,6 +23,12 @@ import {Edit,  BookOpen} from 'lucide-react'
 
 
 const FarmPage = () => {
+
+    const { role } = useAuth();
+    const isVeterinaire = role === "veterinaire";
+  
+    const LienAjouter = isVeterinaire ? "" : "/farm";
+
   const [elts, setElts] = useState<Farm[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
@@ -39,7 +45,7 @@ useEffect(() => {
   })  
 }, []);
 
-// Pays
+// Ville
 useEffect(() => {
   villeApi.getAll().then(data => {
     if(data !== null) setVilles( data)
@@ -136,13 +142,13 @@ const  EltCols:  Column<Farm>[] = [
 
       <ComponentCard  
         title="Toutes mes ferme"
-        desc = "Voici la listes de toutes vos fermes enrégistrées"
+        desc = "Voici la liste de toutes vos fermes enrégistrées"
       >
         <div>
           <DynamicTable 
             data={elts} 
             columns={ EltCols }
-            linkButton="/farm"
+            linkButton={LienAjouter}
             actions={(elt) => (
               
               <div className="flex gap-1 justify-end">

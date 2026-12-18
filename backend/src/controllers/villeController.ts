@@ -1,14 +1,44 @@
-import { villeService } from '../services/villeService'
 
-import { createBaseController } from './baseController'
+import { createBaseController } from "./baseController";
 
-const validateCreate = (data: any) => {
-  if(!data.nom || data.nom.trim().length < 3 ) return 'nom min 3 caractères'
-  return null
-}
+export const villeController = createBaseController({
 
-export const villeController = createBaseController(villeService , {
-  create: validateCreate,
-  update: validateCreate
-})
+    table: "ville",
+
+    fields: [ "id", "nom", "pays_id", 
+    ],
+
+    access: {
+
+        byRole: {
+            admin: {},
+            fermier: {},
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
 

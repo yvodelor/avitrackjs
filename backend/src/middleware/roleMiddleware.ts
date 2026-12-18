@@ -1,40 +1,50 @@
-import { Request, Response, NextFunction } from "express";
 
-export const roleMiddleware = (minLevel?: number) => {
+import { Request, Response, NextFunction } from "express";
+import { UserRole } from "../types/access";
+
+export const roleMiddleware = (
+  allowedRoles: UserRole[],
+  minLevel?: number
+) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = req.user;
 
+    // Vérifier l'authentification
     if (!user) {
       return res.status(401).json({
+        success: false,
         message: "Non authentifié",
       });
     }
 
-    // Vérifier que le compte est actif.
+    // Vérifier si le compte est actif
     if (user.actif !== true) {
       return res.status(403).json({
+        success: false,
         message: "Compte désactivé",
       });
     }
 
-    // Seuls les administrateurs accèdent aux routes Admin.
-    if (user.role !== "admin") {
+    // Vérifier le rôle
+    if (!allowedRoles.includes(user.role)) {
       return res.status(403).json({
-        message: "Accès réservé aux administrateurs",
+        success: false,
+        message: "Rôle non autorisé",
       });
     }
 
-    // Vérification du niveau administratif si nécessaire.
+    // Vérifier le niveau d'accès si nécessaire
     if (minLevel !== undefined) {
-      const niveau = user.niveau_id;
+      const niveau = Number(user.niveau_id);
 
       if (
-        niveau == null ||
-        !Number.isInteger(Number(niveau)) ||
-        Number(niveau) < minLevel
+        user.niveau_id == null ||
+        !Number.isInteger(niveau) ||
+        niveau < minLevel
       ) {
         return res.status(403).json({
-          message: "Niveau administratif insuffisant",
+          success: false,
+          message: "Niveau d'accès insuffisant",
         });
       }
     }

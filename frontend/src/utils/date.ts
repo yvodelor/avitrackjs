@@ -5,14 +5,19 @@ export const formatDateInput = (
 
   const value = String(date);
 
-  // Si la date commence par YYYY-MM-DD, conserver cette partie
-  if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
-    return value.substring(0, 10);
+  // Date ISO retournée par l'API
+  if (value.includes("T")) {
+    const parsedDate = new Date(value);
+
+    const year = parsedDate.getFullYear();
+    const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
+    const day = String(parsedDate.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
   }
 
-  return "";
+  return value.substring(0, 10);
 };
-
 
 
 export const formatDate = (

@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {type  Intervention, interventionApi } from "@/api/intervention.api";
-
+import {type  Building, buildingApi } from "@/api/building.api";
+import {type  Farm, farmApi } from "@/api/farm.api";
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
-import VeteLayout from "@/layouts/DashLayout";
+import DashLayout from "@/layouts/DashLayout";
 
 import { DynamicTable} from "@/components/tables/DynamicTable";
 import type{ Column } from "@/components/tables/DynamicTable";
@@ -15,33 +16,79 @@ import ComponentCard from "@/components/common/ComponentCard";
 
 import {Edit,  BookOpen} from 'lucide-react'
 
-
+import { formatDate } from '@/utils/date'
 
 const InterventionPage = () => {
   const [elts, setElts] = useState<Intervention[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
+  const [buildings, setBuildings] = useState<Building[]>([]);
 
+  const [farms, setFarms] = useState<Farm[]>([]);
+
+    // 
+  useEffect(() => {
+    farmApi.getAll().then(data => {
+      if(data !== null) setFarms( data)
+    })  
+  }, []);
+
+  // 
+  useEffect(() => {
+    buildingApi.getAll().then(data => {
+      if(data !== null) setBuildings( data)
+    })  
+  }, []);
 
   const  EltCols:  Column<Intervention>[] = [
   
     {
-      key: 'date_visite',
-      header: "Date d'intervention",
+      key: 'date_intervention',
+      header: "Date de visite",
       sortable: true,
       render:(_value) => {
-        return _value
+        return formatDate(_value)
       }
     },
 
     {
-      key: 'support_id',
-      header: 'N Support',
-      sortable: true,  
+      key: 'farm_id',
+      header: 'Ferme',
+      sortable: true,
+      
       render:(_value, _row) => {
-          return _value + 10000
+        const  ferme = farms.find( b => b.id == _value) 
+        return ferme?.name || '-'
       }
+      
     },
+
+
+    {
+      key: 'building_id',
+      header: 'Bâtiment',
+      sortable: true, 
+      render:(_value, row) => {
+        if (!row.building_id) return "-";
+        const  building = buildings.find( b => b.id == _value) 
+      
+        return building?.name || '-'
+      } 
+      
+    },
+
+    {
+      key: 'symptomes',
+      header: 'Symptômes',
+      sortable: true,   
+    },
+
+    {
+      key: 'diagnostic',
+      header: 'Diagnostic',
+      sortable: true,   
+    },
+
  
   
   ];
@@ -89,7 +136,7 @@ const InterventionPage = () => {
      UI
   ========================= */
   return (
-    <VeteLayout>
+    <DashLayout>
       
       <PageMeta
         title="Interventions"
@@ -105,6 +152,7 @@ const InterventionPage = () => {
           <DynamicTable 
             data={elts} 
             columns={ EltCols }
+            linkButton="/intervention"
             actions={(elt) => (
               
               <div className="flex gap-1 justify-end">
@@ -123,7 +171,7 @@ const InterventionPage = () => {
           </DynamicTable>
         </div>
       </ComponentCard>
-    </VeteLayout>
+    </DashLayout>
   );
 };
 

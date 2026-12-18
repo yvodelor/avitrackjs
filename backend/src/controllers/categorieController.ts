@@ -1,13 +1,50 @@
-import { categorieService } from '../services/categorieService'
 
-import { createBaseController } from './baseController'
+import { createBaseController } from "./baseController";
 
-const validateCreate = (data: any) => {
-  if(!data.name || data.name.trim().length < 3 ) return 'Name min 3 caractères'
-  return null
-}
+export const categorieController = createBaseController({
 
-export const categorieController = createBaseController(categorieService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    table: "categorie",
+
+    fields: [
+        "id",
+        "name",
+      
+    ],
+
+    access: {
+
+        byRole: {
+
+            admin: {},
+
+            fermier: {},
+
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
+

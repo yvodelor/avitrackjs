@@ -26,17 +26,21 @@ const FarmCreate = lazy(() => import("./pages/dash/farm/FarmCreate"));
 const BuildingPage = lazy(() => import("./pages/dash/building/"));
 const BuildingCreate = lazy(() => import("./pages/dash/building/buildingCreate"));
 
+/* Building */
+const EffectifPage = lazy(() => import("./pages/dash/effectif/"));
+const EffectifCreate = lazy(() => import("./pages/dash/effectif/effectifCreate"));
+
 /* Vaccination */
 const VaccinationPage = lazy(() => import("./pages/dash/vaccination/"));
-const VaccinationCreate = lazy(() =>
-  import("./pages/dash/vaccination/vaccinationCreate")
-);
+const VaccinationCreate = lazy(() => import("./pages/dash/vaccination/vaccinationCreate") );
 
 /* Support */
 const SupportPage = lazy(() => import("./pages/dash/support/"));
 const SupportCreate = lazy(() => import("./pages/dash/support/supportCreate") );
 
-
+/* Rapport */
+const RapportPage = lazy(() => import("./pages/dash/rapport"));
+const RapportCreate = lazy(() => import("./pages/dash/rapport/RapportCreate"));
 
 /* AdminBoard */
 const AdminBoard = lazy(() => import("./pages/admin/AdminBoard"));
@@ -58,14 +62,17 @@ const VaccinCreate = lazy(() => import("./pages/admin/vaccin/VaccinCreate")
 
 /* Pays */
 const PaysPage = lazy(() => import("./pages/admin/pays/"));
-const PaysCreate = lazy(() => import("./pages/admin/pays/PaysCreate")
-);
+const PaysCreate = lazy(() => import("./pages/admin/pays/PaysCreate") );
 
 /* Ville */
 const VillePage = lazy(() => import("./pages/admin/ville/"));
-const VilleCreate = lazy(() => import("./pages/admin/ville/VilleCreate")
+const VilleCreate = lazy(() => import("./pages/admin/ville/VilleCreate"));
 
-);
+
+/* Users */
+const UserPage = lazy(() => import("./pages/admin/user/"));
+const UserCreate = lazy(() => import("./pages/admin/user/userCreate"));
+
 
 
 
@@ -202,6 +209,32 @@ const appRoutes: AppRoute[] = [
     protected: true,
   },
 
+
+
+
+
+
+
+  
+  // =========================
+  // Effectif
+  // =========================
+  {
+    path: "/effectifs",
+    element: <EffectifPage />,
+    protected: true,
+  },
+  {
+    path: "/effectif",
+    element: <EffectifCreate />,
+    protected: true,
+  },
+  {
+    path: "/effectif/:id",
+    element: <EffectifCreate />,
+    protected: true,
+  },
+
   // =========================
   // Vaccination
   // =========================
@@ -220,6 +253,33 @@ const appRoutes: AppRoute[] = [
     element: <VaccinationCreate />,
     protected: true,
   },
+
+
+
+  // =========================
+  // Rapport
+  // =========================
+  {
+    path: "/rapports",
+    element: <RapportPage />,
+    protected: true,
+  },
+  {
+    path: "/rapport",
+    element: <RapportCreate />,
+    protected: true,
+  },
+  {
+    path: "/rapport/:id",
+    element: <RapportCreate />,
+    protected: true,
+  },
+
+
+
+
+
+
 
   // =========================
   // Dashboard Admin
@@ -336,6 +396,20 @@ const appRoutes: AppRoute[] = [
     protected: true,
   },
 
+  // =========================
+  // Users
+  // =========================
+  {
+    path: "/admin/users",
+    element: <UserPage />,
+    protected: true,
+  },
+
+  {
+    path: "/admin/user/:id",
+    element: <UserCreate />,
+    protected: true,
+  },
 
 
 
@@ -432,6 +506,7 @@ const appRoutes: AppRoute[] = [
 
 
 
+
   // =========================
   // VeteBoard
   // =========================
@@ -458,7 +533,12 @@ const appRoutes: AppRoute[] = [
     path: "/intervention/:id",
     element: <InterventionCreate />,
     protected: true,
-  }
+  },
+  {
+    path: "/building/:id/interventions",
+    element: <InterventionPage />,
+    protected: true,
+  },
 ];
 
 export default appRoutes;

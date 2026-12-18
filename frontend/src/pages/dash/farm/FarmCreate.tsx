@@ -1,75 +1,85 @@
-import { useState, useEffect} from "react";
 
+import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import {type  Farm, farmApi } from "@/api/farm.api";
-import {type  Pays, paysApi } from "@/api/pays.api";
-import {type  Ville, villeApi } from "@/api/ville.api";
+import { type Farm, farmApi } from "@/api/farm.api";
+
+import { type Pays, paysApi } from "@/api/pays.api";
+import { type Ville, villeApi } from "@/api/ville.api";
 
 import DashLayout from "@/layouts/DashLayout";
-
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
-
 import ComponentCard from "@/components/common/ComponentCard";
-
 import Label from "@/components/form/Label";
 import Inputfield from "@/components/form/input/InputField";
-import Select from "@/components/form/Select"
-import TextArea from "@/components/form/input/TextArea";
+import Select from "@/components/form/Select";
 
+import { useAuth } from "@/context/authContext";
 import axios from "axios";
 
-export default function FarmCreate() {
-  const { id } = useParams()
-
-  const [loading, setLoading] = useState(false);
-  //const [elts, setElts] = useState(false);
-  const [pays, setPays] = useState<Pays[]>([]);
-  const [villes, setVilles] = useState<Ville[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-
-  const isEdit =!!id;
-
-  const[form, setForm] = useState<Omit<Farm, 'id'>>({
-    name: '',
-    pays_id: '',
-    ville_id: '',
-    adresse: ''   
-  });
-
+export default function BuildingCreate() {
+  const { id } = useParams();
   const navigate = useNavigate();
 
+  const { role } = useAuth();
 
+  const isVeterinaire = role === "veterinaire";
+  const isEdit = Boolean(id);
+
+  const [loading, setLoading] = useState(false);
+
+  const [pays, setPays] = useState<Pays[]>([]);
+
+  const [ville, setVilles] = useState<Ville[]>([]);
+
+  const [error, setError] = useState<string | null>(null);
+
+  const [fieldErrors, setFieldErrors] = useState<
+    Record<string, string>
+  >({});
+
+  const [form, setForm] = useState<Omit<Farm, "id">>({
+    name: "",
+    pays_id: "",
+    ville_id: "",
+    adresse: "",
+  
+  });
+
+  // =========================================
+  // FORM HANDLER
+  // =========================================
+
+  const handleChange = (field: string, value: string) => {
+    setForm(prev => ({
+      ...prev,
+      [field]: value
+    }));
+
+    setFieldErrors(prev => ({
+      ...prev,
+      [field]: ""
+    }));
+  };
+
+  //Pays
   const handleSelectPays = (value: string) => {
     console.log("Selected value:", value);
-
-    villeApi.getByField('pays_id', value).then(data => {
-      console.log('ville', data)
-      setVilles( data)
-    }) 
-
     setForm((prev) => ({
       ...prev,
-      pays_id: value
-    }));   
+      pays_id: value,
+      ville_id: ""
+    }));
+    
+
   };
 
-
-  const handleSelectVille = (value: string) => {
-    console.log("Selected value:", value);
-    setForm((prev) => ({
-      ...prev,
-      ville_id: value
-    }));   
-  };
-
-
-  // Pays
-  useEffect(() => {
-    paysApi.getAll().then(data => {
+  // =========================================
+  // LOAD PAYS
+  // =========================================
+    useEffect(() => {
+        paysApi.getAll().then(data => {
       console.log(data)
       if(data !== null) setPays( data)
     })  
@@ -77,97 +87,220 @@ export default function FarmCreate() {
   const optionPays = pays.map(a => ({ value: a.id, label: a.nom }));
 
 
-  // Pays
-  useEffect(() => {
-    villeApi.getByField('pays_id', form.pays_id).then(data => {
-      console.log(data)
-      if(data !== null) setVilles( data)
-    })  
-  }, [form.pays_id]);
-  const optionVilles = villes.map(a => ({ value: a.id, label: a.nom }));
+  //Pays
+  const handleSelectVille = (value: string) => {
+    console.log("Selected value:", value);
+    setForm((prev) => ({
+      ...prev,
+      ville_id: value,
+      
+    }));   
+  };
 
-
-  // farm
-  useEffect(() => {
-    if(isEdit){
-        farmApi.getById(id).then(data => {
-          console.log(data)
-          if(data !== null) setForm( data)
-        })
+  // =========================================
+  // villes
+  // =========================================
+    useEffect(() => {
+    if (!form.pays_id) {
+        setVilles([]);
+        return;
     }
+
+    const fetchVilles = async () => {
+        try {
+        const data = await villeApi.getAll();
+
+        if (data !== null) {
+            const villesFiltrees = data.filter(
+            (v) => String(v.pays_id) === String(form.pays_id)
+            );
+
+            setVilles(villesFiltrees);
+        }
+        } catch (error) {
+        console.error("Erreur chargement des villes :", error);
+        setVilles([]);
+        }
+    };
+
+    fetchVilles();
+    }, [form.pays_id]);
+
+  const optionVille = ville.map(a => ({ value: a.id, label: a.nom }));
+
+  // =========================================
+  // LOAD FARM
+  // =========================================
+
+  useEffect(() => {
+    if (!isEdit || !id) return;
+
+    let cancelled = false;
+
+    const fetchFarm = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const data = await farmApi.getById(id);
+
+        console.log("farm reçu :", data);
+
+        if (!data) {
+          setError("Ferme introuvable.");
+          return;
+        }
+
+        if (cancelled) return;
+        
+        setForm({
+          name: data.name ?? "",
+          pays_id: String(data.pays_id ?? ""),
+
+          ville_id: data.ville_id,
+
+          adresse: String(data.adresse ?? ""),
+
+        
+        });
+
+        console.log('form', data)
+      
+
+      } catch (err) {
+        console.error("Erreur chargement bâtiment :", err);
+
+        if (!cancelled) {
+          setError(
+            axios.isAxiosError(err)
+              ? err.response?.data?.message ??
+                "Impossible de récupérer le bâtiment."
+              : "Une erreur est survenue."
+          );
+        }
+
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchFarm();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id, isEdit]);
 
+  // =========================================
+  // VALIDATION
+  // =========================================
 
-
- 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true);
+  const validateForm = () => {
     const errors: Record<string, string> = {};
+
     if (!form.name.trim()) {
-      errors.name = "Le nom de la ferme est obligatoire";
+      errors.name = "Le nom du bâtiment est obligatoire.";
     }
+
+    if (!form.adresse.trim()) {
+      errors.adresse = "L'adresse est obligatoire.";
+    }
+
     if (!form.pays_id.trim()) {
-      errors.pays_id = "Veuillez sélectionner un pays";
-    }
-    if (!form.ville_id.trim()) {
-      errors.ville_id = "Veuillez sélectionner une ville";
+      errors.pays_id = "Veuillez sélectionner un pays.";
     }
 
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setLoading(false);
-      return;
-    }
 
-    
-    setFieldErrors({});
-    
+    setFieldErrors(errors);
+
+    return Object.keys(errors).length === 0;
+  };
+
+  // =========================================
+  // SUBMIT
+  // =========================================
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    setError(null);
+
+    if (!validateForm()) return;
+
+    setLoading(true);
+
     try {
-      if(isEdit){
-        await farmApi.update((id), form)
+      console.log("Données envoyées :", form);
+
+      if (isEdit && id) {
+        await farmApi.update(id, form);
       } else {
-        await farmApi.create(form)
+        await farmApi.create(form);
       }
 
-      navigate('/farms')
-    } catch(err){
-     console.error("Erreur :", err);
+      navigate("/farms");
+
+    } catch (err) {
+      console.error("Erreur :", err);
 
       if (axios.isAxiosError(err)) {
-        const message =
-          err.response?.data?.message ||
-          err.response?.data?.error ||
-          "Une erreur est survenue.";
-
-        setError(message);
+        setError(
+          err.response?.data?.message ??
+          err.response?.data?.error ??
+          "Une erreur est survenue."
+        );
       } else {
         setError("Une erreur inattendue est survenue.");
       }
 
       window.scrollTo({
         top: 0,
-        behavior: "smooth",
+        behavior: "smooth"
       });
-    }finally{
-      setLoading(false)
+
+    } finally {
+      setLoading(false);
     }
   };
+
+  // =========================================
+  // ACCESS CONTROL
+  // =========================================
+
+  if (isVeterinaire) {
+    return (
+      <DashLayout>
+        <div className="p-4 text-red-600">
+          Vous n'avez pas les autorisations nécessaires
+          pour accéder à cette page.
+        </div>
+      </DashLayout>
+    );
+  }
+
+  // =========================================
+  // RENDER
+  // =========================================
 
   return (
     <DashLayout>
       <PageMeta
-        title={isEdit ? "Modifier ue ferme " : " Ajouter une ferme"} 
-       
-        description="Votre ferme"
+        title={isEdit ? "Modifier un bâtiment" : "Ajouter une ferme"}
+        description="Gestion des bâtiments"
       />
-      <PageBreadcrumb pageTitle="Fermes" />
 
-      <ComponentCard  
-        title= "Ferme"
-        desc = {isEdit ? "Modifier" : "Ajouter"}
-      >  
+      <PageBreadcrumb pageTitle="Ferme" />
 
+      <ComponentCard
+        title="Bâtiment"
+        desc={
+          isEdit
+            ? "Modifier une ferme"
+            : "Ajouter une ferme"
+        }
+      >
         {error && (
           <div className="p-3 mb-4 rounded bg-red-100 border border-red-300">
             <span className="text-red-600">{error}</span>
@@ -188,88 +321,117 @@ export default function FarmCreate() {
           </div>
         )}
 
+        {loading && isEdit ? (
+          <p className="py-4 text-gray-500">
+            Chargement du bâtiment...
+          </p>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+
+            <div className="grid grid-cols-12 gap-4">
+
+              {/* NOM */}
+
+              <div className="col-span-12 md:col-span-12">
+                <Label htmlFor="name">Nom *</Label>
+
+                <Inputfield
+                  name="name"
+                  placeholder="Nom du bâtiment"
+                  value={form.name ?? ""}
+                  onChange={e =>
+                    handleChange("name", e.target.value)
+                  }
+                />
+
+                {fieldErrors.name && (
+                  <small className="text-red-500">
+                    {fieldErrors.name}
+                  </small>
+                )}
+              </div>
+
+              {/* FERME */}
+
+              <div className="col-span-12 md:col-span-6">
+                <Label htmlFor="pays_id">Pays *</Label>
+
+                <Select
+                  name="pays_id"
+                  options={optionPays}
+                  placeholder="Sélectionner un pays"
+                  onChange={handleSelectPays}
+                  
+                  value={String(form.pays_id ?? "")}
+                />
+
+                {fieldErrors.pays_id && (
+                  <small className="text-red-500">
+                    {fieldErrors.pays_id}
+                  </small>
+                )}
+              </div>
+
+              {/* SOUCHE */}
+
+              <div className="col-span-12 md:col-span-6">
+                <Label htmlFor="ville_id">Ville *</Label>
+
+                <Select
+                  name="souche_id"
+                  options={optionVille}
+                  placeholder="Sélectionner une ville"
+                  onChange={handleSelectVille}
+                  value={String(form.ville_id ?? "")}
+                />
+
+                {fieldErrors.ville_id && (
+                  <small className="text-red-500">
+                    {fieldErrors.ville_id}
+                  </small>
+                )}
+              </div>
+
+              {/* CAPACITE */}
+
+              <div className="col-span-12 md:col-span-12">
+                <Label htmlFor="adresse">Adresse</Label>
+
+                <Inputfield
+                  name="adresse"
+                  type="text"
+                  placeholder=""
+                  value={form.adresse ?? ""}
+                  onChange={e =>
+                    handleChange("adresse", e.target.value)
+                  }
+                />
+
+                {fieldErrors.adresse && (
+                  <small className="text-red-500">
+                    {fieldErrors.adresse}
+                  </small>
+                )}
+              </div>
 
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          
-          <div className="grid grid-cols-12 gap-4">
-            
-            <div className="col-span-12 md:col-span-12">
-              <Label htmlFor="name">Nom *</Label>
-              <Inputfield
-                name="name"
-                placeholder="Nom de la ferme"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-              {fieldErrors.name && (
-                <small className="mt-1 text-sm text-red-500">
-                  {fieldErrors.name}
-                </small>
-              )}
             </div>
 
-            <div className="col-span-12 md:col-span-6">
-              <Label htmlFor="pays_id">
-                Pays *
-              </Label>
-              <Select
-                name="pays_id"
-                
-                options = {optionPays}
-                placeholder = "Select votre pays"
-                onChange={handleSelectPays}
-                defaultValue= { isEdit ? String(form.pays_id)  : ""}
-              />
-              {fieldErrors.pays_id && (
-                <small className="mt-1 text-sm text-red-500">
-                  {fieldErrors.pays_id}
-                </small>
-              )}
-            </div>
-            
-            
-            <div className="col-span-12 md:col-span-6">
-              <Label>Ville *</Label>
-              <Select
-                name="ville"
-                options = {optionVilles}
-                placeholder = "Select une ville"
-                onChange={handleSelectVille}
-                defaultValue= { isEdit ? String(form.ville_id)  : ""}
-              />
-              {fieldErrors.ville_id && (
-                <p className="mt-1 text-sm text-red-500">
-                  {fieldErrors.ville_id}
-                </p>
-              )}
-            </div>
-
-            <div className=" col-span-12">
-              <Label>Adresse</Label>
-              <TextArea
-                name="adresse"
-                value={form.adresse}
-                onChange={(value) => setForm({ ...form, adresse: value })}
-                rows={3}
-              />
-            </div>
-          
-          </div>
-    
-          <button
+            <button
               type="submit"
               disabled={loading}
-              className="px-6 py-2 mt-4 text-white bg-blue-600 rounded hover:bg-blue-700"
+              className="px-6 py-2 mt-4 text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-50"
             >
-              {loading ? "En cours..." : isEdit ? "Mettre à jour" : "Créer"}
+              {loading
+                ? "En cours..."
+                : isEdit
+                  ? "Mettre à jour"
+                  : "Créer"}
             </button>
-        </form>        
+
+          </form>
+        )}
       </ComponentCard>
-      
     </DashLayout>
   );
 }
-     
- 
-

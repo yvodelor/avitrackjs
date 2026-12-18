@@ -1,26 +1,58 @@
 
-import type { UserPayload } from "../middleware/authMiddleware";
-
-export type Role = "admin" | "veterinaire" ;
+export type UserRole =
+    | "admin"
+    | "fermier"
+    | "veterinaire";
 
 export type CrudAction =
-  | "create"
-  | "read"
-  | "update"
-  | "delete";
-
-export type CrudPermissions = Partial<
-  Record<Role, CrudAction[]>
->;
-
-export type AccessConfig = {
-  field?: string;
-  joins?: string[];
-
-};
+    | "create"
+    | "read"
+    | "update"
+    | "delete";
 
 export type QueryContext = {
-  user: UserPayload;
-  userId: number;
-  enableAccess?: boolean;
+    userId: number;
+
+    user: {
+        id: number;
+        role: UserRole;
+        niveau_id?: number | null;
+        actif?: boolean;
+    };
+
+    enableAccess: boolean;
+};
+
+export type AccessRule = {
+    joins?: string[];
+
+    // Condition SQL facultative
+    where?: string;
+
+    // Valeurs SQL facultatives
+    values?: (context: QueryContext) => unknown[];
+};
+
+export type RolePermissions = {
+    create?: boolean;
+    read?: boolean;
+    update?: boolean;
+    delete?: boolean;
+};
+
+export type AccessConfig = {
+
+    // Ancien système de filtrage
+    field?: string;
+    joins?: string[];
+
+    // Filtrage par rôle
+    byRole?: Partial<
+        Record<UserRole, AccessRule>
+    >;
+
+    // Autorisations CRUD
+    permissions?: Partial<
+        Record<UserRole, RolePermissions>
+    >;
 };

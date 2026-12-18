@@ -6,7 +6,7 @@ import {type  Pays, paysApi } from "@/api/pays.api";
 import {type  Ville, villeApi } from "@/api/ville.api";
 
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
@@ -30,6 +30,7 @@ export default function VilleCreate() {
 
 
   const isEdit =!!id;
+
 
   const[form, setForm] = useState<Omit<Ville, 'id'>>({
     nom: '',
@@ -124,7 +125,7 @@ export default function VilleCreate() {
   };
 
   return (
-    <AdminLayout>
+    <DashLayout>
       <PageMeta
         title={isEdit ? "Modifier une ville " : " Ajouter une ville"} 
        
@@ -166,14 +167,14 @@ export default function VilleCreate() {
             <div className="col-span-6 md:col-span-6">
               <Label htmlFor="name">Nom *</Label>
               <Inputfield
-                name="name"
+                name="nom"
                 placeholder="Nom"
                 value={form.nom}
                 onChange={(e) => setForm({ ...form, nom: e.target.value })}
               />
-              {fieldErrors.name && (
+              {fieldErrors.nom && (
                 <small className="mt-1 text-sm text-red-500">
-                  {fieldErrors.name}
+                  {fieldErrors.nom}
                 </small>
               )}
             </div>
@@ -212,7 +213,7 @@ export default function VilleCreate() {
         </form>        
       </ComponentCard>
       
-    </AdminLayout>
+    </DashLayout>
   );
 }
      

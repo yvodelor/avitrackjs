@@ -8,7 +8,7 @@ import {type  Pays, paysApi } from "@/api/pays.api";
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 import { DynamicTable} from "@/components/tables/DynamicTable";
 import type{ Column } from "@/components/tables/DynamicTable";
 import  Button  from "@/components/button/Button";
@@ -107,7 +107,7 @@ const  EltCols:  Column<Pays>[] = [
      UI
   ========================= */
   return (
-    <AdminLayout>
+    <DashLayout>
       
       <PageMeta
         title="Liste des pays"
@@ -141,7 +141,7 @@ const  EltCols:  Column<Pays>[] = [
           </DynamicTable>
         </div>
       </ComponentCard>
-    </AdminLayout>
+    </DashLayout>
   );
 };
 

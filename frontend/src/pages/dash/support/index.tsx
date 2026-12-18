@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {type  Farm, farmApi } from "@/api/farm.api";
-import {type  Building, buildingApi } from "@/api/building.api";
+
 import { type Support, supportApi } from "@/api/support.api";
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
@@ -22,32 +21,18 @@ import { formatDate } from '@/utils/date'
 const BuildingPage = () => {
 
   const [elts, setElts] = useState<Support[]>([]);
-  const [buildings, setBuildings] = useState<Building[]>([]);
+
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
-  const [farms, setFarms] = useState<Farm[]>([]);
 
 
-  
-  // 
-  useEffect(() => {
-    farmApi.getAll().then(data => {
-      if(data !== null) setFarms( data)
-    })  
-  }, []);
 
-  // 
-  useEffect(() => {
-    buildingApi.getAll().then(data => {
-      if(data !== null) setBuildings( data)
-    })  
-  }, []);
 
 
 const  EltCols:  Column<Support>[] = [
 
     {
-      key: 'created_at',
+      key: 'type',
       header: 'Date',
       sortable: true,
       render:(_value) =>formatDate(_value)
@@ -66,30 +51,18 @@ const  EltCols:  Column<Support>[] = [
   },
   
   {
-    key: 'building_id',
-    header: 'Ferme',
+    key: 'subject',
+    header: 'Sujet',
     sortable: true,
-    render:(_value, row) => {
-      if (!row.building_id) return "-";
-      const  building = buildings.find( b => b.id == _value) 
-      if(building)  {
-        const  ferme = farms.find( b => b.id == building?.farm_id) 
-        return ferme?.name || '-'
-      }
-      
-    }
+    
+    
   },
 
   {
-    key: 'building_id',
-    header: 'Batiment',
+    key: 'description',
+    header: 'Description',
     sortable: true,
-    render:(_value, row) => {
-      if (!row.building_id) return "-";
-      const  building = buildings.find( b => b.id == _value) 
-     
-      return building?.name || '-'
-    }
+    
   },
 
   {

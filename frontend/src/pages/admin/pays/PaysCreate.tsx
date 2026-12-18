@@ -4,7 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import {type  Pays, paysApi } from "@/api/pays.api";
 
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
@@ -104,7 +104,7 @@ export default function VaccinCreate() {
   };
 
   return (
-    <AdminLayout>
+    <DashLayout>
       <PageMeta
         title={isEdit ? "Modifier un pays " : " Ajouter un pays"} 
        
@@ -192,7 +192,7 @@ export default function VaccinCreate() {
         </form>        
       </ComponentCard>
       
-    </AdminLayout>
+    </DashLayout>
   );
 }
 

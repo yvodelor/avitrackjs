@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {type  Farm, farmApi } from "@/api/farm.api";
-import {type  Pays, paysApi } from "@/api/pays.api";
-import {type  Ville, villeApi } from "@/api/ville.api";
+
+import {type  User, userApi } from "@/api/user.api";
+
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
@@ -22,63 +22,64 @@ import {Edit,  BookOpen} from 'lucide-react'
 
 
 
-const FarmPage = () => {
-  const [elts, setElts] = useState<Farm[]>([]);
+const UserPage = () => {
+  const [elts, setElts] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
-  const [pays, setPays] = useState<Pays[]>([]);
-  const [villes, setVilles] = useState<Ville[]>([]);
+
 
 
 
   
 // Pays
 useEffect(() => {
-  paysApi.getAll().then(data => {
-    if(data !== null) setPays( data)
+  userApi.getAll().then(data => {
+    console.log('user', data)
+    if(data !== null) setElts( data)
   })  
 }, []);
 
-// Pays
-useEffect(() => {
-  villeApi.getAll().then(data => {
-    if(data !== null) setVilles( data)
-  })  
-}, []);
 
-console.log('pays', pays)
-const  EltCols:  Column<Farm>[] = [
+
+
+const  EltCols:  Column<User>[] = [
  
   {
     key: 'name',
-    header: 'Ferme',
+    header: 'Nom',
     sortable: true,
   
   },
 
   {
-    key: 'pays_id',
-    header: 'Pays',
+    key: 'email',
+    header: 'Email',
     sortable: true,
-     render:(_value, row) => {
-      if (!row.pays_id) return "-";
-      const  pa = pays.find( b => b.id == row.pays_id) 
-      console.log('p', pa)
-      return pa?.nom|| '-'
-    }
-
+  
   },
 
   {
-    key: 'ville_id',
-    header: 'Ville',
+    key: 'phone',
+    header: 'Téléphone',
     sortable: true,
-    render:(_value, row) => {
-      if (!row.ville_id) return "-";
-      const ville = villes.find( b => b.id == row.ville_id) 
-      return ville?.nom|| '-'
-    }
   },
+
+  {
+    key: 'role',
+    header: 'Role',
+    sortable: true,
+  },
+  {
+    key: 'niveau_id',
+    header: 'niveau_id',
+    sortable: true,
+  },
+  {
+    key: 'actif',
+    header: 'Statut',
+    sortable: true,
+  }
+
 
  
 ];
@@ -89,9 +90,7 @@ const  EltCols:  Column<Farm>[] = [
   useEffect(() => {
     const load= async () => {
       try {
-        const res = await farmApi.getAll();
-
-        console.log("RESPONSE farm:", res);
+        const res = await userApi.getAll();
         const data = res;
 
         setElts(data);
@@ -129,29 +128,29 @@ const  EltCols:  Column<Farm>[] = [
     <DashLayout>
       
       <PageMeta
-        title="Liste des fermes"
-        description="Toutes mes fermes"
+        title="Les utilisateurs"
+        description="Les utilisateurs"
       />
-      <PageBreadcrumb pageTitle="Femes" />
+      <PageBreadcrumb pageTitle="Users" />
 
       <ComponentCard  
-        title="Toutes mes ferme"
-        desc = "Voici la listes de toutes vos fermes enrégistrées"
+        title="Les utilisateurs"
+        desc = "Les utilisateurs"
       >
         <div>
           <DynamicTable 
             data={elts} 
             columns={ EltCols }
-            linkButton="/farm"
+            linkButton=""
             actions={(elt) => (
               
               <div className="flex gap-1 justify-end">
                 <Button  size="sm" variant="primary" className="bg-green-600 px-0 py-0">
-                  <Link to = {`/farm/${elt.id}`}><Edit  size="15"/></Link>
+                  <Link to = {`/admin/user/${elt.id}`}><Edit  size="15"/></Link>
                 </Button> 
                 
                 <Button  size ="sm" variant="primary"  className="bg-blue-600 px-2">
-                  <Link to = {`/farm/${elt.id}`}><BookOpen  size="15"/></Link>
+                  <Link to = {`/admin/user/${elt.id}`}><BookOpen  size="15"/></Link>
                 </Button>
               </div>
             )}
@@ -164,4 +163,4 @@ const  EltCols:  Column<Farm>[] = [
   );
 };
 
-export default FarmPage;
+export default UserPage;

@@ -7,7 +7,7 @@ export type Building = {
   date_initial: string;
   souche_id: string;
   capacity: string;
-  type: string;
+  effectif_initial: string
 
 };
 

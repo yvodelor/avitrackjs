@@ -55,6 +55,17 @@ useEffect(() => {
 
     {
       key: 'building_id',
+      header: 'Ferme',
+      sortable: true,  
+      render:(_value, row) => {
+        if (!row.building_id) return "-";
+        const building = buildings.find( b => b.id == row.building_id) 
+        return building?.name|| '-'
+      }
+    },
+
+    {
+      key: 'building_id',
       header: 'Bâtiment',
       sortable: true,  
       render:(_value, row) => {

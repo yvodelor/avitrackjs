@@ -1,13 +1,52 @@
-import { deviceService } from '../services/deviceService'
 
-import { createBaseController } from './baseController'
+import { createBaseController } from "./baseController";
 
-const validateCreate = (data: any) => {
-  return null
-}
+export const deviceController = createBaseController({
 
-export const deviceController = createBaseController(deviceService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    table: "device",
 
+    fields: [
+        "id",  
+  "building_id", 
+  "code",
+  "status", 
+  "module_id",
+  "last_seen"
+    ],
+
+    access: {
+
+        byRole: {
+
+            admin: {},
+
+            fermier: {},
+
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: true,
+                read: true,
+                update: true,
+                delete: false
+            },
+
+            veterinaire: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            }
+        }
+    }
+});

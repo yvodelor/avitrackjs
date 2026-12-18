@@ -7,7 +7,7 @@ import {type  Categorie, categorieApi } from "@/api/categorie.api";
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 import { DynamicTable} from "@/components/tables/DynamicTable";
 import type{ Column } from "@/components/tables/DynamicTable";
 import  Button  from "@/components/button/Button";
@@ -80,7 +80,7 @@ const DevicePage = () => {
      UI
   ========================= */
   return (
-    <AdminLayout>
+    <DashLayout>
       
       <PageMeta
         title="Catgégorie"
@@ -117,7 +117,7 @@ const DevicePage = () => {
           </DynamicTable>
         </div>
       </ComponentCard>
-    </AdminLayout>
+    </DashLayout>
   );
 };
 

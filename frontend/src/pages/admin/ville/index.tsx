@@ -9,7 +9,7 @@ import {type  Ville, villeApi } from "@/api/ville.api";
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 import { DynamicTable} from "@/components/tables/DynamicTable";
 import type{ Column } from "@/components/tables/DynamicTable";
 import  Button  from "@/components/button/Button";
@@ -53,14 +53,14 @@ const  EltCols:  Column<Ville>[] = [
  
   {
     key: 'nom',
-    header: 'Pays',
+    header: 'Ville',
     sortable: true,
   
   },
 
   {
     key: 'pays_id',
-    header: 'Code',
+    header: 'Pays',
     sortable: true,
 
   },
@@ -113,7 +113,7 @@ const  EltCols:  Column<Ville>[] = [
      UI
   ========================= */
   return (
-    <AdminLayout>
+    <DashLayout>
       
       <PageMeta
         title="Liste des pays"
@@ -147,7 +147,7 @@ const  EltCols:  Column<Ville>[] = [
           </DynamicTable>
         </div>
       </ComponentCard>
-    </AdminLayout>
+    </DashLayout>
   );
 };
 

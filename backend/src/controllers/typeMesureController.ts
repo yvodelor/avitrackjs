@@ -1,13 +1,43 @@
-import { typeMesureService } from '../services/typeMesureService'
 
-import { createBaseController } from './baseController'
+import { createBaseController } from "./baseController";
 
-const validateCreate = (data: any) => {
-  
-  return null
-}
+export const typeMesureController = createBaseController({
 
-export const typeMesureController = createBaseController(typeMesureService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    table: "type_mesure",
+
+    fields: [ "id", "name", "symbole", "code", "capteur_id"],
+
+    access: {
+
+        byRole: {
+            admin: {},
+            fermier: {},
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: false,
+                read: false,
+                update: false,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: false,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
+

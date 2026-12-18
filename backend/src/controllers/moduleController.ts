@@ -1,13 +1,49 @@
-import { moduleService } from '../services/moduleService'
+import { createBaseController } from "./baseController";
 
-import { createBaseController } from './baseController'
+export const moduleController = createBaseController({
 
-const validateCreate = (data: any) => {
-  if(!data.name || data.name.trim().length < 3 ) return 'Name min 3 caractères'
-  return null
-}
+    table: "module",
 
-export const moduleController = createBaseController(moduleService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    fields: [
+      "id",
+      "name",          
+           
+    ],
+
+    access: {
+
+        byRole: {
+
+            admin: {},
+
+            fermier: {},
+
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
+

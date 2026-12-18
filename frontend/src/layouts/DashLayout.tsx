@@ -44,33 +44,54 @@ const menuItems: MenuItem[] = [
     title: "Dashboard",
     icon: LayoutDashboard,
     link: "/dashboard",
+    
   },
   {
     title: "Fermes",
     icon: Tractor,
     link: "/farms",
+    
   },
   {
     title: "Bâtiments",
     icon: Building2,
     link: "/buildings",
+   
+  },
+  {
+    title: "Effectif",
+    icon: Tractor,
+    link: "/effectifs",
+    role: ["fermier"],
   },
   {
     title: "Vaccinations",
     icon: Syringe,
     link: "/vaccinations",
+    role: ["admin", "fermier"],
   },
+
   {
-    title: "Supports",
-    icon: Headset,
-    link: "/supports",
-   
+    title: "Rapport",
+    icon: Syringe,
+    link: "/rapports",
+    role: ["admin", "veterinaire", "fermier"],
   },
+
+
   {
     title: "Intervention",
     icon: Stethoscope,
     link: "/interventions",
-    role: ["veterinaire"],
+    role: ["admin", "veterinaire", "fermier"],
+  },
+
+  {
+    title: "Supports",
+    icon: Headset,
+    link: "/supports",
+    role: ["admin", "veterinaire", "fermier"],
+   
   },
   {
     title: "Admin",
@@ -110,7 +131,7 @@ const menuItems: MenuItem[] = [
       {
         title: "Ville",
         icon: MapPin,
-        link: "/admin/ville",
+        link: "/admin/villes",
         
       },
       {
@@ -118,6 +139,13 @@ const menuItems: MenuItem[] = [
         icon: Dna,
         link: "/admin/souche",
         //level: 3,
+      },
+
+      {
+        title: "Utilisiateurs",
+        icon: Dna,
+        link: "/admin/users",
+        //niveau_id: 5,
       },
     ],
   },
@@ -139,7 +167,9 @@ export default function DashLayout({ children }: LayoutProps) {
 
   const { role, niveau_id,  loading } = useAuth();
 
-
+console.log("Role :", role);
+console.log("Niveau ID :", niveau_id);
+console.log("Type :", typeof niveau_id);
 
   const location = useLocation();
 
@@ -170,7 +200,7 @@ export default function DashLayout({ children }: LayoutProps) {
 
     // Niveau requis : vérifier le niveau de l'utilisateur
     if (niveau_id == null) return false;
-
+    
     return niveau_id >= subItem.niveau_id;
   });
 };

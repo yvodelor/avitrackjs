@@ -13,13 +13,17 @@ import { DynamicTable} from "@/components/tables/DynamicTable";
 import type{ Column } from "@/components/tables/DynamicTable";
 import  Button  from "@/components/button/Button";
 import ComponentCard from "@/components/common/ComponentCard";
-
 import {Edit,  BookOpen} from 'lucide-react'
-
+import { useAuth } from "@/context/authContext";
 
 
 
 const BuildingPage = () => {
+
+  const { role } = useAuth();
+  const isVeterinaire = role === "veterinaire";
+
+  const LienAjouter = isVeterinaire ? "" : "/intervention";
 
   const [elts, setElts] = useState<Building[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -96,6 +100,11 @@ const  EltCols:  Column<Building>[] = [
     }
 
   },
+  {
+    key: 'effectif_initial',
+    header: 'Effectif initial',
+    sortable: true
+  }
 
   
 
@@ -162,7 +171,7 @@ const  EltCols:  Column<Building>[] = [
           <DynamicTable 
             data={elts} 
             columns={ EltCols }
-            linkButton="/building"
+            linkButton = {LienAjouter}
             actions={(elt) => (
               
               <div className="flex gap-1 justify-end">
@@ -171,7 +180,7 @@ const  EltCols:  Column<Building>[] = [
                 </Button> 
                 
                 <Button  size ="sm" variant="primary"  className="bg-blue-600 px-2">
-                  <Link to = {`/building/${elt.id}`}><BookOpen  size="15"/></Link>
+                  <Link to = {`/building/${elt.id}/interventions`}><BookOpen  size="15"/></Link>
                 </Button>
               </div>
             )}

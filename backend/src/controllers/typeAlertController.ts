@@ -1,13 +1,51 @@
-import { typeAlertService } from '../services/typeAlertService'
+import { createBaseController } from "./baseController";
 
-import { createBaseController } from './baseController'
+export const typeAlertController = createBaseController({
 
-const validateCreate = (data: any) => {
-  
-  return null
-}
+    table: "type_alert",
 
-export const typeAlertController = createBaseController(typeAlertService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    fields: [
+      "id",
+      "code",          
+      "couleur",           
+      
+            
+    ],
+
+    access: {
+
+        byRole: {
+
+            admin: {},
+
+            fermier: {},
+
+            veterinaire: {}
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});
+

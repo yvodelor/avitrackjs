@@ -1,15 +1,59 @@
-import { vaccinationService } from '../services/vaccinationService'
 
-import { createBaseController } from './baseController'
+import { createBaseController } from "./baseController";
 
-const validateCreate = (data: any) => {
+export const vaccinationController = createBaseController({
 
-  if(!data.date) return 'Ajouter la date'
+    table: "vaccination",
 
-  return null
-}
+    fields: [
+      "id",
+      "vaccin_id",
+      "building_id",
+      "date",
+      "vaccins",
+      "remarque",
+    ],
 
-export const vaccinationController = createBaseController(vaccinationService, {
-  create: validateCreate,
-  update: validateCreate
-})
+    access: {
+
+        byRole: {
+
+            admin: {},
+
+            fermier: { 
+                joins: [
+                    "JOIN building ON vaccination.building_id = building.id",
+                    "JOIN farms ON building.farm_id = farms.id"
+                ],
+                where: "farms.user_id = $USER",
+                values: context => [context.userId]
+            },
+
+            veterinaire: { }
+        },
+
+        permissions: {
+
+            admin: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            fermier: {
+                create: true,
+                read: true,
+                update: true,
+                delete: true
+            },
+
+            veterinaire: {
+                create: false,
+                read: true,
+                update: false,
+                delete: false
+            }
+        }
+    }
+});

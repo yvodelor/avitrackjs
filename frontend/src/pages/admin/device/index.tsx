@@ -9,7 +9,7 @@ import {type  Device, deviceApi } from "@/api/device.api";
 import PageMeta from "@/components/common/PageMeta";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
-import AdminLayout from "@/layouts/AdminLayout";
+import DashLayout from "@/layouts/DashLayout";
 import { DynamicTable} from "@/components/tables/DynamicTable";
 import type{ Column } from "@/components/tables/DynamicTable";
 import  Button  from "@/components/button/Button";
@@ -204,7 +204,7 @@ const handleToggleStatus = async (device: Device) => {
      UI
   ========================= */
   return (
-    <AdminLayout>
+    <DashLayout>
       
       <PageMeta
         title="Device"
@@ -240,7 +240,7 @@ const handleToggleStatus = async (device: Device) => {
           </DynamicTable>
         </div>
       </ComponentCard>
-    </AdminLayout>
+    </DashLayout>
   );
 };
 

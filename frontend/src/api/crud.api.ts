@@ -1,4 +1,6 @@
+
 // src/api/createCrudApi.ts
+
 import type { AxiosInstance } from "axios";
 import axiosClient from "./axiosClient";
 
@@ -13,6 +15,9 @@ type CrudApi<T extends { id: string | number }> = {
   getByField: (
     field: string,
     value: string | number
+  ) => Promise<T[]>;
+  search: (
+    filters: Record<string, string | number>
   ) => Promise<T[]>;
   create: (data: Omit<T, "id"> | FormData) => Promise<T>;
   update: (
@@ -34,38 +39,54 @@ export const createCrudApi = <T extends { id: string | number }>(
     },
 
     getById: async (id): Promise<T | null> => {
-      try {
-        const res = await client.get<ApiResponse<T>>(
-          `${baseUrl}/${id}`
-        );
+      const res = await client.get<ApiResponse<T>>(
+        `${baseUrl}/${id}`
+      );
 
-        return res.data.data;
-      } catch (e) {
-        console.error(e);
-        throw e;
-      }
+      console.log("URL :", `${baseUrl}/${id}`);
+      console.log("Réponse HTTP complète :", res);
+      console.log("res.data :", res.data);
+
+      return res.data.data ?? res.data;
     },
-
-    // ======================================================
-    // GET BY FIELD
-    // ======================================================
 
     getByField: async (
       field,
       value
     ): Promise<T[]> => {
-      const res =
-        await client.get<ApiResponse<T[]>>(
-          `${baseUrl}/by`,
-          {
-            params: {
-              field,
-              value,
-            },
-          }
+      const res = await client.get<ApiResponse<T[]>>(
+        `${baseUrl}/by`,
+        {
+          params: {
+            field,
+            value,
+          },
+        }
+      );
+
+      console.log("URL :", `${baseUrl}/by`);
+      console.log("Réponse HTTP complète :", res);
+      console.log("res.data :", res.data);
+
+      return res.data.data ?? res.data;
+    },
+
+    search: async (filters): Promise<T[]> => {
+        const params = Object.fromEntries(
+            Object.entries(filters).map(([key, value]) => [
+                key,
+                typeof value === "object"
+                    ? JSON.stringify(value)
+                    : value
+            ])
         );
 
-      return res.data.data;
+        const res = await client.get<ApiResponse<T[]>>(
+            `${baseUrl}/search`,
+            { params }
+        );
+
+        return res.data.data ?? [];
     },
 
     create: async (data): Promise<T> => {
