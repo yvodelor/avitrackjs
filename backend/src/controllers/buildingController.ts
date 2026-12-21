@@ -35,8 +35,7 @@ export const buildingController = createBaseController({
                     `JOIN veterinaire_ferme vf ON vf.farm_id = farms.id`
                 ],
                 where: `
-                    vf.user_id = $USER
-                    
+                    vf.user_id = $USER  
                 `,
               
                 values: context => [context.userId]

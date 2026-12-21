@@ -17,6 +17,11 @@ router.get(
 );
 
 router.get(
+    "/by",
+    roleMiddleware(["admin", "fermier", "veterinaire"]),
+    vaccinController.getByField
+);
+router.get(
     "/:id",
     roleMiddleware(["admin", "fermier", "veterinaire"]),
     vaccinController.getById

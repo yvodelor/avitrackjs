@@ -18,13 +18,13 @@ export const supportController = createBaseController({
         }
       },
 
-      permissions: {
-          admin: {
-              create: true,
-              read: true,
-              update: true,
-              delete: true
-          },
+    permissions: {
+        admin: {
+            create: true,
+            read: true,
+            update: true,
+            delete: true
+        },
 
           fermier: {
               create: true,

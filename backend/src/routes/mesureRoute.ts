@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import { mesureController } from "../controllers/mesureController";
@@ -16,6 +15,23 @@ router.get(
     mesureController.getAll
 );
 
+// Dernière mesure de chaque type
+router.get(
+    "/latest/:deviceCode",
+    authMiddleware,
+    roleMiddleware(["admin", "fermier", "veterinaire"]),
+    mesureController.getLatestByDevice
+);
+
+// Historique récent avec filtre par type
+router.get(
+    "/recent/:deviceCode",
+    authMiddleware,
+    roleMiddleware(["admin", "fermier", "veterinaire"]),
+    mesureController.getRecentByDevice
+);
+
+// Recherche
 router.get(
     "/search",
     authMiddleware,
@@ -23,13 +39,15 @@ router.get(
     mesureController.search
 );
 
+// Recherche par champ
 router.get(
     "/by",
     authMiddleware,
     roleMiddleware(["admin", "fermier", "veterinaire"]),
     mesureController.getByField
-); 
+);
 
+// Recherche par ID
 router.get(
     "/:id",
     authMiddleware,
@@ -37,10 +55,7 @@ router.get(
     mesureController.getById
 );
 
-
-
-
-// Création : admin et fermier uniquement
+// Création
 router.post(
     "/",
     authMiddleware,
@@ -48,7 +63,7 @@ router.post(
     mesureController.create
 );
 
-// Modification : admin et fermier uniquement
+// Modification
 router.put(
     "/:id",
     authMiddleware,
@@ -56,7 +71,7 @@ router.put(
     mesureController.update
 );
 
-// Suppression : admin uniquement
+// Suppression
 router.delete(
     "/:id",
     authMiddleware,

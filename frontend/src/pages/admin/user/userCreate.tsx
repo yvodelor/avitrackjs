@@ -92,10 +92,17 @@ export default function VaccinCreate() {
     if(isEdit){
         userApi.getById(id).then(data => {
           console.log(data)
-          if(data !== null) setForm( data)
+            if(data !== null) setForm({
+              role: String(data.role) ?? "fermier",
+              email: String(data.email) ?? "",
+              niveau_id: Number(data.niveau_id) ?? 0,
+              name: String(data.name) ?? "fermier",
+              phone: String(data.phone) ?? "",
+              actif: Boolean(data.actif) ?? false,
+            })
         })
-    }
-  }, [id, isEdit]);
+      }
+    }, [id, isEdit]);
 
  
   const handleSubmit = async (e: React.FormEvent) => {

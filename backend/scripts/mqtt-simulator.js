@@ -21,7 +21,8 @@ let weight = 1.2
 
 // Génère une petite variation aléatoire
 function variation(value, amount) {
-  return value + (Math.random() * 2 - 1) * amount
+  const a = Math.random(1000) % 2 == 0 ? 1 : -1
+  return (value + (Math.random() * 2 - 1) * amount )* a
 }
 
 // Génère les données
@@ -32,12 +33,13 @@ function generateData() {
   weight += Math.random() * 0.02
 
   // Évite des valeurs absurdes
-  temperature = Math.max(20, Math.min(35, temperature))
+  /*
+  temperature = Math.max(-2, Math.min(35, temperature))
   humidity = Math.max(40, Math.min(90, humidity))
   ammonia = Math.max(0, Math.min(50, ammonia))
-
+*/
   return {
-    deviceCode: 'ABCDEFGH001',
+    device_id: '98D5D815B80C',
 
     t: Number(temperature.toFixed(2)),
     h: Number(humidity.toFixed(2)),
@@ -54,7 +56,7 @@ client.on('connect', () => {
   publishData()
 
   // Puis une mesure toutes les 50 secondes
-  setInterval(publishData, 50000)
+  setInterval(publishData, 1000 * 60)
 })
 
 client.on('error', (error) => {

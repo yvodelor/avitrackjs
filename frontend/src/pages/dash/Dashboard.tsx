@@ -9,7 +9,7 @@ import Label from "@/components/form/Label";
 //import React from 'react';
 import { MetricGaugeCard } from '@/components/MetricGaugeCard';
 import { type Alert, alertApi } from "@/api/alert.api";
-import {  mesureApi } from "@/api/mesure.api";
+import { type Mesure, mesureApi } from "@/api/mesure.api";
 import { type Building, buildingApi } from "@/api/building.api";
 import { type Farm, farmApi } from "@/api/farm.api";
 import { type Device, deviceApi } from "@/api/device.api";
@@ -36,7 +36,7 @@ import CalendrierVaccinal from "@/components/CalendrierVaccinal";
 | Structure utilisée pour le graphique
 |--------------------------------------------------------------------------
 */
-
+/*
 interface Measures {
   time: string;
 
@@ -52,7 +52,7 @@ interface Measures {
   poids?: number;
   poidsDate?: string;
 }
-
+*/
 
 export interface TypeAlert {
   id: number;
@@ -95,16 +95,16 @@ const rechercherAlerte = (
     const min = Number(alerte.val_min);
     const max = Number(alerte.val_max);
     const limite = Number(alerte.val_limit);
-    const mesure = Number(valeur);
+    const val = Number(valeur);
 
     let message: string;
     let niveau: NiveauAlerte;
 
-    if (mesure < min - limite || mesure > max + limite) {
+    if (val < min - limite || val > max + limite) {
         message = alerte.message_danger;
         niveau = 'danger';
     }
-    else if (mesure < min || mesure > max) {
+    else if (val < min || val > max) {
         message = alerte.message_warning;
         niveau = 'warning';
     }
@@ -160,6 +160,7 @@ export default function Dashboard() {
   const [vaccins, setVaccin] = useState<Vaccin[]>([]);
   const [vaccinations, setVaccination] = useState<Vaccination[]>([]);
   const [building, setBuilding] = useState<Building>();
+ // const [building, setBuilding] = useState<Building>();
   const [categorie, setCategorie] = useState<Categorie>();
   const [alerts, setAlerts] = useState<Alert[]>([]);
 
@@ -170,7 +171,7 @@ export default function Dashboard() {
   |--------------------------------------------------------------------------
   */
 
-  const [history, setHistory] = useState<Measures[]>([]);
+  const [history, setHistory] = useState<Mesure[]>([]);
 
   /*
   |--------------------------------------------------------------------------
@@ -242,7 +243,7 @@ const loadCalendrierData = async (batiment: Building) => {
       "building_id",
       Number(batiment.id)
     );
-
+    console.log('vaccinationData:', vaccinationsData)
     setVaccination(
       Array.isArray(vaccinationsData)
         ? vaccinationsData
@@ -288,10 +289,8 @@ const loadCalendrierData = async (batiment: Building) => {
     setCategorie(categorieData ?? undefined);
 
     // 6. Charger les vaccins de cette catégorie
-    const vaccinsData = await vaccinApi.getByField(
-      "categorie_id",
-      soucheData.categorie_id
-    );
+    const vaccinsAll = await vaccinApi.getAll();
+    const vaccinsData = vaccinsAll.filter(item => item.categorie_id = soucheData.categorie_id)
 
     setVaccin(
       Array.isArray(vaccinsData)
@@ -313,10 +312,11 @@ const loadDeviceMeasures = async (deviceCode: string) => {
     if (!deviceCode) return;
 
     try {
-        const mesureData = await mesureApi.getByField(
-            'device_code',
+        const mesureData = await mesureApi.getLatestByDevice( 
             deviceCode
         );
+
+        console.log('logM:', mesureData)
 
         if (!Array.isArray(mesureData) || mesureData.length === 0) {
             console.warn("Aucune mesure disponible");
@@ -335,7 +335,7 @@ const loadDeviceMeasures = async (deviceCode: string) => {
             return mesures[0];
         };
 
-        const lastTemperature = getLast(1);
+        const lastTemperature = getLast(1);  console.log('temp:', lastTemperature)
         const lastHumidity = getLast(2);
         const lastAmmoniac = getLast(3);
         const lastPoids = getLast(4);
@@ -541,7 +541,7 @@ useEffect(() => {
             Number(age),
             2
         );
-
+        console.log('resultatHumidity', resultat)
         setAlertHumidity(resultat);
     }
 
@@ -553,20 +553,20 @@ useEffect(() => {
             Number(age),
             3
         );
-
+        console.log('resultatAmmoniac', resultat)
         setAlertAmmoniac(resultat);
     }
 
     if (poids !== undefined) {
-        const resultat = rechercherAlerte(
+        const resultatPoids = rechercherAlerte(
             alerts,
             Number(categorie.id),
             poids,
             Number(age),
             4
         );
-
-        setAlertPoids(resultat);
+        console.log('resultatPois', resultatPoids)
+        setAlertPoids(resultatPoids);
     }
 
 }, [
@@ -584,6 +584,8 @@ useEffect(() => {
 useEffect(() => {
     if (!selectedDevice) {
         setTemperature(undefined);
+        setTemperatureDate(undefined);
+
         setHumidity(undefined);
         setAmmoniac(undefined);
         setPoids(undefined);
@@ -659,9 +661,14 @@ const optionDevice = useMemo(
         setHistory([]);
 
         setTemperature(undefined);
+        setTemperatureDate(undefined);
         setHumidity(undefined);
         setAmmoniac(undefined);
         setPoids(undefined);
+
+        setHumidityDate(undefined);
+        setAmmoniacDate(undefined);
+        setPoidsDate(undefined);
 
         if (!value) {
         return;
@@ -730,7 +737,7 @@ const optionDevice = useMemo(
         }
 
         // Charger toutes les données du calendrier
-        //await loadCalendrierData(batiment);
+        await loadCalendrierData(batiment);
 
         //calcule de l'age
         
@@ -777,15 +784,7 @@ const optionDevice = useMemo(
             setCategorie(categorieData ?? undefined);
         }
 
-        // Charger les vaccination
-        try {
-            const vaccinationData = await vaccinationApi.getByField('building_id', batiment.id)
-            if(vaccinationData != null)  setVaccination(vaccinationData);
-            console.log('categorieData', vaccinationData)
-        } 
-        catch (error) {
-            console.error("Erreur chargement Catgeorie :", error);
-        }
+        
 
         
     };
@@ -816,38 +815,52 @@ const optionDevice = useMemo(
         setPoids(undefined);
 
         try {
-          const mesureData = await mesureApi.getByField('device_code', value)
-          console.log('mesureData', mesureData)
-          
-          
 
-          const mesureTemperature = mesureData.filter(item => item.type_mesure_id == '1')
-          const mesureHumidite = mesureData.filter(item => item.type_mesure_id == "2")
-          const mesureAmmoniac = mesureData.filter(item => item.type_mesure_id == "3")
-          const mesurePoids = mesureData.filter(item => item.type_mesure_id == "4")
+        const mesureData = await mesureApi.getLatestByDevice(value);
 
-          /* Les dernieres mesures */
-          
-          const lastTemperature = mesureTemperature[mesureTemperature.length -1].val
-          const lastTemperatureDate = mesureTemperature[mesureTemperature.length -1].date
-          setTemperature(Number(lastTemperature))
-          setTemperatureDate(lastTemperatureDate)
-          
-          const lastHumidite = mesureHumidite[mesureHumidite.length -1].val
-          const lastHumiditeDate = mesureHumidite[mesureHumidite.length -1].date
-          setHumidity(Number(lastHumidite))
-          setHumidityDate(lastHumiditeDate)
+        console.log('logM:', mesureData)
 
-          const lastAmmoniac = mesureAmmoniac[mesureAmmoniac.length -1].val
-          const lastAmmoniacDate = mesureAmmoniac[mesureAmmoniac.length -1].date
-          setAmmoniac(Number(lastAmmoniac))
-          setAmmoniacDate(lastAmmoniacDate)
+        if (!Array.isArray(mesureData) || mesureData.length === 0) {
+            console.warn("Aucune mesure disponible");
+            return;
+        }
 
-          const lastPoids = mesurePoids[mesurePoids.length -1].val
-          const lastPoidsDate = mesurePoids[mesurePoids.length -1].date
-          setPoids(Number(lastPoids))
-          setPoidsDate(lastPoidsDate)
+        const getLast = (typeId: number) => {
+            const mesures = mesureData
+                .filter(item => Number(item.type_mesure_id) === typeId)
+                .sort(
+                    (a, b) =>
+                        new Date(b.date).getTime() -
+                        new Date(a.date).getTime()
+                );
 
+            return mesures[0];
+        };
+
+        const lastTemperature = getLast(1);  console.log('temp:', lastTemperature)
+        const lastHumidity = getLast(2);
+        const lastAmmoniac = getLast(3);
+        const lastPoids = getLast(4);
+
+        if (lastTemperature) {
+            setTemperature(Number(lastTemperature.val));
+            setTemperatureDate(lastTemperature.date);
+        }
+
+        if (lastHumidity) {
+            setHumidity(Number(lastHumidity.val));
+            setHumidityDate(lastHumidity.date);
+        }
+
+        if (lastAmmoniac) {
+            setAmmoniac(Number(lastAmmoniac.val));
+            setAmmoniacDate(lastAmmoniac.date);
+        }
+
+        if (lastPoids) {
+            setPoids(Number(lastPoids.val));
+            setPoidsDate(lastPoids.date);
+        }
 
 
         } 
@@ -863,9 +876,9 @@ const optionDevice = useMemo(
           //Charger les alerts
        
           if(categorie){
-              console.log("Alerts :", alerts);
+              
               const test = alerts.find(item => Number(item.id) === 10);
-              console.log("Alerte ID 10 :", test);
+              console.log("Alerte Test :", test);
            
                 /* Les alerts */
 
@@ -895,9 +908,9 @@ const optionDevice = useMemo(
                       Number(categorie.id),
                       Number(humidity),
                       Number(age),
-                      2
+                      3
                   );
-                  setAlertHumidity(resultatAmmoniac);
+                  setAlertAmmoniac(resultatAmmoniac);
 
                 /* Les Poids */
                 const resultatPoids = rechercherAlerte(
@@ -905,16 +918,10 @@ const optionDevice = useMemo(
                       Number(categorie.id),
                       Number(humidity),
                       Number(age),
-                      2
+                      4
                   );
-                  setAlertHumidity(resultatPoids);
+                  setAlertPoids(resultatPoids);
              
-
-                
-
-                /* Les alerts Ammoniac */
-                
-
           }
 
         
@@ -946,8 +953,8 @@ const loadHistory = async () => {
     setLoading(true);
 
     try {
-        const data = await mesureApi.getByField('device_code', selectedDevice)
-            
+        //const data = await mesureApi.getByField('device_code', selectedDevice)
+          const data = await mesureApi.getRecentByDevice(selectedDevice) 
 
         const mesures = data ?? [];
 
@@ -962,6 +969,9 @@ const loadHistory = async () => {
         }
 
         // Traitement de l'historique ici
+        setHistory(data)
+        loadDeviceMeasures(selectedDevice)
+     
 
     } catch (error) {
         console.error("Erreur chargement historique :", error);
@@ -1043,7 +1053,7 @@ const loadHistory = async () => {
       data: history.map(
         (m) =>
           new Date(
-            m.time
+            m.date
           ).toLocaleTimeString()
       ),
     },
@@ -1067,10 +1077,7 @@ const loadHistory = async () => {
         smooth: true,
 
         data: history.map(
-          (m) =>
-            m.temperature ??
-            null
-        ),
+          (m) =>   m.type_mesure_id == '1'  ),
       },
 
       {
@@ -1078,11 +1085,7 @@ const loadHistory = async () => {
         type: "line",
         smooth: true,
 
-        data: history.map(
-          (m) =>
-            m.humidity ??
-            null
-        ),
+        data: history.map( (m) =>  m.type_mesure_id == '2'  ),
       },
 
       {
@@ -1092,11 +1095,7 @@ const loadHistory = async () => {
 
         yAxisIndex: 1,
 
-        data: history.map(
-          (m) =>
-            m.ammoniac ??
-            null
-        ),
+        data: history.map( (m) =>  m.type_mesure_id == '3'  ),
       },
 
       {
@@ -1106,11 +1105,7 @@ const loadHistory = async () => {
 
         yAxisIndex: 1,
 
-        data: history.map(
-          (m) =>
-            m.poids ??
-            null
-        ),
+        data: history.map( (m) =>  m.type_mesure_id == '4'  ),
       },
     ],
   };
@@ -1122,6 +1117,7 @@ const loadHistory = async () => {
   */
 
 
+  setTimeout(loadHistory, 60000)
 
 
   return (
@@ -1175,16 +1171,10 @@ const loadHistory = async () => {
 
               <Select
                 name="building_id"
-                options={
-                  optionBuilding
-                }
+                options={ optionBuilding }
                 placeholder="Sélectionner un bâtiment"
-                onChange={
-                  changeBuilding
-                }
-                defaultValue={
-                  selectedBuilding
-                }
+                onChange={ changeBuilding }
+                defaultValue={  selectedBuilding }
               />
 
             </div>
@@ -1282,7 +1272,7 @@ const loadHistory = async () => {
             </h2>
             <span className="text-sm text-gray-500">
               {ammoniacDate
-                ? `Dernière mesure : ${new Date(ammoniacDate).toLocaleString("fr-FR")}`
+                ? `${new Date(ammoniacDate).toLocaleString("fr-FR")}`
                 : "Aucun enregistrement"}
             </span>
           </div>
@@ -1302,7 +1292,7 @@ const loadHistory = async () => {
             </h2>
             <span className="text-sm text-gray-500">
               {poidsDate
-                ? `Dernière mesure : ${new Date(poidsDate).toLocaleString("fr-FR")}`
+                ? `${new Date(poidsDate).toLocaleString("fr-FR")}`
                 : "Aucun enregistrement"}
             </span>
           </div>
@@ -1314,7 +1304,7 @@ const loadHistory = async () => {
         {/* ==================================================
             Graphique en fonction de typeMesures
         ================================================== */}
-        <div className="min-h-screen bg-gray-50 p-4 mb-4">
+        <div className=" bg-gray-50 p-4 mb-4">
           <div className="w-full flex flex-col flex-row items-center justify-around gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm w-full mx-auto">
             {/* Souche */}
             <div className="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
@@ -1410,7 +1400,7 @@ const loadHistory = async () => {
 
 
 
-        <div className = "mb-4">
+        <div className = "mb-2">
           <CalendrierVaccinal
             programmeVaccins={vaccins}
             vaccinationsRealisees={vaccinations}

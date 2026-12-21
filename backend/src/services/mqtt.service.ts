@@ -61,6 +61,7 @@ export class MQTTService {
           // ==============================
           // 3. Vérification du device_id
           // ==============================
+          /*
           if (
             typeof payload.device_id !== "string" ||
             payload.device_id.trim() === ""
@@ -68,7 +69,7 @@ export class MQTTService {
             console.error("❌ device_id invalide :", payload.device_id);
             return;
           }
-
+*/
           // ==============================
           // 4. Vérification du device
           // ==============================
@@ -99,25 +100,26 @@ export class MQTTService {
           const valMesures = [
             {
               type_mesure_id: 1,
-              valeur: Number(payload.t ?? 0)
+              valeur: Number(payload.t) > 0 ? Number(payload.t) :  null
             },
             {
               type_mesure_id: 2,
-              valeur: Number(payload.h ?? 0)
+              valeur: Number(payload.h) > 0 ? Number(payload.h) :  null
             },
             {
               type_mesure_id: 3,
-              valeur: Number(payload.a ?? 0)
+              valeur: Number(payload.a) > 0 ? Number(payload.a) :  null
             },
             {
               type_mesure_id: 4,
-              valeur: Number(payload.p ?? 0)
+              valeur: Number(payload.p) > 0 ? Number(payload.p) :  null
             }
           ];
 
           // ==============================
           // 7. Vérification des nombres
           // ==============================
+          /*
           if (
             valMesures.some(
               (m) => !Number.isFinite(m.valeur)
@@ -138,17 +140,27 @@ export class MQTTService {
           const placeholders = valMesures
             .map((m, i) => {
               const idx = i * 4;
-
-              values.push(
-                payload.device_id,
-                date,
-                m.type_mesure_id,
-                m.valeur
-              );
-
-              return `($${idx + 1}, $${idx + 2}, $${idx + 3}, $${idx + 4})`;
+              let k = 0
+              let p = "($"
+              if( m.valeur !== null){
+                k = k+1;
+                values.push(
+                  payload.device_id,
+                  date,
+                  m.type_mesure_id,
+                  m.valeur
+                );
+               // p = p + `${idx + k}`
+                
+                return  `($${idx + 1}, $${idx + 2}, $${idx + 3}, $${idx + 4})`;
+                  
+              }
+             
             })
             .join(", ");
+
+            console.log('values', values)
+            console.log('PP', placeholders)
 
           // ==============================
           // 9. Insertion PostgreSQL
@@ -184,6 +196,35 @@ export class MQTTService {
               }
             }
           );
+        */
+        
+        for(let i = 0; i < 4; i++){
+          const values = []; 
+
+          if(valMesures[i]?.valeur != null && Number(valMesures[i]?.valeur) >= 0){
+            const query = `
+              INSERT INTO mesure (device_code, date, type_mesure_id, val)
+              VALUES ($1, $2, $3, $4)
+              RETURNING id, device_code, type_mesure_id, val
+            `;
+            
+
+            values.push(
+                  payload.device_id,
+                  date,
+                  valMesures[i]?.type_mesure_id,
+                  valMesures[i]?.valeur
+                );
+            console.log(values)
+
+            const res = await pool.query(query, values);
+
+          }
+        }
+      
+          
+
+
 
         } catch (error) {
           console.error(

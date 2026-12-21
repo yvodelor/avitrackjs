@@ -7,11 +7,11 @@ export const deviceController = createBaseController({
 
     fields: [
         "id",  
-  "building_id", 
-  "code",
-  "status", 
-  "module_id",
-  "last_seen"
+        "building_id", 
+        "code",
+        "status", 
+        "module_id",
+        "last_seen"
     ],
 
     access: {

@@ -23,7 +23,7 @@ import rapportRoute from './rapportRoute'
 import userRoute from './userRoute'
 
 //import typeAlertRoute from './typeAlertRoute'
-//import typeMesureRoute from './typeMesureRoute'
+import typeMesureRoute from './typeMesureRoute'
 import supportRoute from './supportRoute'
 import interventionRoute from './interventionRoute'
 
@@ -76,7 +76,7 @@ router.use(authMiddleware)
 
 
 */
-
+router.use('/type_mesure', typeMesureRoute)
 router.use('/categorie', categorieRoute)
 router.use('/device', deviceRoute)
 router.use('/intervention', interventionRoute)

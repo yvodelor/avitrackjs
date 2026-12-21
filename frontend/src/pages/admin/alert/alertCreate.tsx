@@ -39,7 +39,6 @@ export default function AlertCreate() {
 
   categorie_id: '',
   type_mesure_id: '',
- 
   age_min: '',
   age_max: '',
   val_min: '',
@@ -130,7 +129,19 @@ export default function AlertCreate() {
     if(isEdit){
         alertApi.getById(id).then(data => {
           console.log(data)
-          if(data !== null) setForm( data)
+          if(data !== null) setForm({
+            categorie_id: data.categorie_id ?? "",
+            type_mesure_id: data.type_mesure_id ?? "",
+            age_min: data.age_min ?? "",
+            age_max: data.age_max ?? "",
+            val_min: data.val_min ?? "",
+            val_max: data.val_max ?? "",
+            val_limit: data.val_limit ?? "",
+            message: data.message ?? "",
+            message_warning: data.message_warning ?? "",
+            message_danger: data.message_danger ?? "",
+
+          })
         })
     }
   }, [id, isEdit]);
